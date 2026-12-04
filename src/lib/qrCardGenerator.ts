@@ -61,6 +61,25 @@ function drawRotatedAsset(
   ctx.restore();
 }
 
+function drawFittedText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  weight: number | string,
+  maxFontSize: number,
+  family = "sans-serif"
+): void {
+  let fontSize = maxFontSize;
+  while (fontSize > 14) {
+    ctx.font = `${weight} ${fontSize}px ${family}`;
+    if (ctx.measureText(text).width <= maxWidth) break;
+    fontSize -= 1;
+  }
+  ctx.fillText(text, x, y, maxWidth);
+}
+
 /**
  * Generates a high-resolution printable PNG table card (800x1100) with official Pericón logo,
  * emerald casino styling, fanned Spanish cards, 3D gold coins and QR code.
@@ -152,11 +171,10 @@ export async function downloadRestaurantTableCardPng(opts: TableCardOptions): Pr
     ctx.restore();
   }
 
-  ctx.textAlign = "left";
+  ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = "#fde047";
-  ctx.font = "900 62px sans-serif";
-  ctx.fillText("PERICÓN", 246, 102);
+  drawFittedText(ctx, "PERICÓN", 487, 100, 460, 900, 64);
 
   ctx.fillStyle = "rgba(22, 163, 74, 0.92)";
   ctx.beginPath();
@@ -166,10 +184,8 @@ export async function downloadRestaurantTableCardPng(opts: TableCardOptions): Pr
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  ctx.textAlign = "center";
   ctx.fillStyle = "#ffffff";
-  ctx.font = "900 24px sans-serif";
-  ctx.fillText("¡JUEGA Y GANA DINERO REAL!", 487, 161);
+  drawFittedText(ctx, "¡JUEGA Y GANA DINERO REAL!", 487, 161, 446, 900, 24);
 
   // 6. Business pill
   ctx.fillStyle = "rgba(6, 40, 30, 0.88)";
@@ -181,9 +197,8 @@ export async function downloadRestaurantTableCardPng(opts: TableCardOptions): Pr
   ctx.stroke();
 
   ctx.fillStyle = "#ffffff";
-  ctx.font = "800 26px sans-serif";
-  const bizTitle = `MESA VIP • ${opts.businessName.slice(0, 28).toUpperCase()}`;
-  ctx.fillText(bizTitle, cx, 255);
+  const bizTitle = `MESA VIP • ${opts.businessName.slice(0, 32).toUpperCase()}`;
+  drawFittedText(ctx, bizTitle, cx, 255, 580, 800, 26);
 
   // 7. Fanned Pericón cards peeking behind QR box (100% outside QR scan area)
   drawRotatedAsset(ctx, cardSwords, 175, 145, 510, -17, 0.38);
@@ -230,9 +245,9 @@ export async function downloadRestaurantTableCardPng(opts: TableCardOptions): Pr
   drawRotatedAsset(ctx, coinsStack || coinSingle, 118, 682, 720, -12, 0.5);
 
   // 10. Call to action & Gold Bonus Banner
+  ctx.textAlign = "center";
   ctx.fillStyle = "#fef08a";
-  ctx.font = "900 32px sans-serif";
-  ctx.fillText("ESCANEA EL QR • PRUEBA UNA MANO Y GANA", cx, 792);
+  drawFittedText(ctx, "ESCANEA EL QR • PRUEBA UNA MANO Y GANA", cx, 792, 650, 900, 28);
 
   ctx.save();
   ctx.shadowColor = "rgba(0, 0, 0, 0.4)";
@@ -250,27 +265,24 @@ export async function downloadRestaurantTableCardPng(opts: TableCardOptions): Pr
   ctx.stroke();
 
   ctx.fillStyle = "#1c0f07";
-  ctx.font = "900 32px sans-serif";
   const totalWelcomeCoins = 300 + Math.max(0, opts.bonusCoinsReward || 0);
   const bonusLabel = `RECIBE ${totalWelcomeCoins} MONEDAS DE REGALO`;
-  ctx.fillText(bonusLabel, cx, 878);
+  drawFittedText(ctx, bonusLabel, cx, 878, 600, 900, 32);
 
   // 11. Sub-CTA & Footer code pill
   ctx.fillStyle = "#6ee7b7";
-  ctx.font = "800 21px sans-serif";
-  ctx.fillText("100% EN VIVO EN TU TELÉFONO • RETIROS AL INSTANTE", cx, 962);
+  drawFittedText(ctx, "100% EN VIVO EN TU TELÉFONO • RETIROS AL INSTANTE", cx, 962, 650, 800, 21);
 
   ctx.fillStyle = "rgba(4, 34, 26, 0.88)";
   ctx.beginPath();
-  ctx.roundRect(185, 996, 430, 46, 14);
+  ctx.roundRect(150, 996, 500, 46, 14);
   ctx.fill();
   ctx.strokeStyle = "rgba(52, 211, 153, 0.6)";
   ctx.lineWidth = 2;
   ctx.stroke();
 
   ctx.fillStyle = "#f1f5f9";
-  ctx.font = "700 21px monospace";
-  ctx.fillText(`CÓDIGO: ${opts.code}  •  pericon.lat`, cx, 1020);
+  drawFittedText(ctx, `CÓDIGO: ${opts.code}  •  pericon.lat`, cx, 1020, 460, 700, 21, "monospace");
 
   const pngUrl = canvas.toDataURL("image/png");
   const a = document.createElement("a");
