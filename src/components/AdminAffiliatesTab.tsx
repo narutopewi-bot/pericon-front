@@ -138,7 +138,7 @@ export default function AdminAffiliatesTab({
     const generateAll = async () => {
       const nextMap: Record<string, string> = {};
       for (const item of affiliates) {
-        const regUrl = `https://pericon.lat/registro?ref=${encodeURIComponent(item.code)}`;
+        const regUrl = `https://pericon.lat/demo?ref=${encodeURIComponent(item.code)}`;
         try {
           nextMap[item.code] = await generateQrDataUrl(regUrl, 220);
         } catch {
@@ -510,7 +510,7 @@ export default function AdminAffiliatesTab({
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
           {filtered.map((item) => {
-            const registerUrl = `https://pericon.lat/registro?ref=${encodeURIComponent(item.code)}`;
+            const registerUrl = `https://pericon.lat/demo?ref=${encodeURIComponent(item.code)}`;
             const partnerPanelUrl = `${publicOrigin}/afiliados/${encodeURIComponent(item.code)}?token=${encodeURIComponent(item.accessToken)}`;
             const prodPanelUrl = `https://pericon.lat/afiliados/${encodeURIComponent(item.code)}?token=${encodeURIComponent(item.accessToken)}`;
             const pctLabel = Math.round(item.commissionRate * 100);

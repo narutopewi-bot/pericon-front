@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { Suspense, useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -52,10 +52,25 @@ function createCard(code: number, isViraSuit: boolean): DemoCard {
   };
 }
 
-export default function DemoPage() {
+interface PartnerBadgeInfo {
+  businessName: string;
+  bonusCoinsReward: number;
+}
+
+function DemoGameContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const promoFromUrl = searchParams.get("promo") || searchParams.get("ref") || "DEMO400";
+  const rawFromUrl = (
+    searchParams.get("ref") ||
+    searchParams.get("promo") ||
+    searchParams.get("codigo") ||
+    ""
+  )
+    .trim()
+    .toUpperCase();
+
+  const [activeRefCode, setActiveRefCode] = useState<string>(rawFromUrl || "DEMO400");
+  const [partnerBadge, setPartnerBadge] = useState<PartnerBadgeInfo | null>(null);
 
   // Estado del juego
   const [viraCard, setViraCard] = useState<DemoCard | null>(null);
@@ -113,6 +128,32 @@ export default function DemoPage() {
   useEffect(() => {
     dealHand();
   }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const resolved = (rawFromUrl || sessionStorage.getItem("pericon_pending_ref_code") || "")
+      .trim()
+      .toUpperCase();
+    if (!resolved) return;
+
+    setActiveRefCode(resolved);
+    sessionStorage.setItem("pericon_pending_ref_code", resolved);
+
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL || "https://pericon-api-production.up.railway.app";
+    fetch(`${apiUrl}/api/feed/affiliate-badge/${encodeURIComponent(resolved)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((info) => {
+        if (info?.businessName) {
+          setPartnerBadge({
+            businessName: info.businessName,
+            bonusCoinsReward: Number(info.bonusCoinsReward ?? 100),
+          });
+        }
+      })
+      .catch(() => {});
+  }, [rawFromUrl]);
+
+  const totalWelcomeCoins = 300 + (partnerBadge ? Math.max(0, partnerBadge.bonusCoinsReward) : 100);
 
   // Jugar carta del jugador
   const playPlayerCard = (card: DemoCard) => {
@@ -189,7 +230,10 @@ export default function DemoPage() {
 
       {/* Header superior */}
       <div className="w-full max-w-md flex items-center justify-between z-10 pt-1 border-b border-amber-500/20 pb-2">
-        <Link href="/" className="flex items-center gap-1.5 text-xs text-amber-400 font-bold hover:text-amber-300">
+        <Link
+          href={activeRefCode !== "DEMO400" ? `/?ref=${encodeURIComponent(activeRefCode)}` : "/"}
+          className="flex items-center gap-1.5 text-xs text-amber-400 font-bold hover:text-amber-300"
+        >
           <span>‹</span>
           <span>Volver al Inicio</span>
         </Link>
@@ -198,6 +242,22 @@ export default function DemoPage() {
           <span>Modo Demo • 1 Mano Gratis</span>
         </div>
       </div>
+
+      {partnerBadge && (
+        <div className="w-full max-w-md z-10 mt-2 bg-gradient-to-r from-emerald-950/90 via-amber-950/80 to-emerald-950/90 border border-amber-400/60 rounded-2xl px-3 py-2 flex items-center justify-between gap-2 shadow-lg">
+          <div className="text-left min-w-0">
+            <span className="text-[10px] font-black uppercase text-amber-300 tracking-wider block truncate">
+              🎁 INVITADO POR {partnerBadge.businessName}
+            </span>
+            <span className="text-[10px] text-emerald-200 font-medium block">
+              Juega esta mano y llévate {totalWelcomeCoins} monedas al registrarte
+            </span>
+          </div>
+          <span className="bg-amber-400 text-neutral-950 font-black text-[10px] px-2 py-0.5 rounded-lg uppercase tracking-wider flex-shrink-0">
+            {activeRefCode}
+          </span>
+        </div>
+      )}
 
       {/* Mesa de Juego */}
       <div className="w-full max-w-md flex-1 flex flex-col justify-between py-2 z-10 relative">
@@ -306,7 +366,8 @@ export default function DemoPage() {
             </h2>
             <p className="text-xs text-slate-300 leading-snug">
               Le diste una paliza limpia a Cheo el Bot. Tienes{" "}
-              <strong className="text-amber-300 font-extrabold">+400 MONEDAS DE REGALO</strong> esperando por ti.
+              <strong className="text-amber-300 font-extrabold">+{totalWelcomeCoins} MONEDAS DE REGALO</strong> esperando por ti
+              {partnerBadge ? ` cortesía de ${partnerBadge.businessName}` : ""}.
             </p>
 
             <div className="w-full bg-black/60 border border-amber-500/40 rounded-2xl p-3 my-1">
@@ -314,7 +375,7 @@ export default function DemoPage() {
                 Bono de Victoria Desbloqueado:
               </span>
               <span className="text-2xl font-black text-amber-300 tracking-wider">
-                🪙 400 MONEDAS
+                🪙 {totalWelcomeCoins} MONEDAS
               </span>
               <p className="text-[10px] text-slate-400 mt-0.5">
                 Regístrate en 20 segundos para guardarlas y jugar por dinero real.
@@ -322,10 +383,10 @@ export default function DemoPage() {
             </div>
 
             <button
-              onClick={() => router.push(`/registro?promo=${encodeURIComponent(promoFromUrl)}`)}
+              onClick={() => router.push(`/registro?ref=${encodeURIComponent(activeRefCode)}`)}
               className={`${fonts.bowlbyOneSC.className} w-full py-3.5 bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-400 hover:brightness-110 text-slate-950 font-black rounded-2xl shadow-xl shadow-amber-500/30 text-sm tracking-wider active:scale-95 transition-all`}
             >
-              RECLAMAR 400 MONEDAS Y CREAR CUENTA ➜
+              RECLAMAR {totalWelcomeCoins} MONEDAS Y CREAR CUENTA ➜
             </button>
 
             <button
@@ -359,5 +420,19 @@ export default function DemoPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function DemoPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#0d0907] flex items-center justify-center text-amber-300 text-sm">
+          Preparando mesa de prueba...
+        </div>
+      }
+    >
+      <DemoGameContent />
+    </Suspense>
   );
 }

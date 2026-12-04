@@ -22,7 +22,14 @@ export default function Home() {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const p = params.get("promo") || params.get("codigo") || params.get("ref");
-      if (p) setPromoParam(p.trim().toUpperCase());
+      if (p) {
+        const clean = p.trim().toUpperCase();
+        setPromoParam(clean);
+        sessionStorage.setItem("pericon_pending_ref_code", clean);
+      } else {
+        const pending = sessionStorage.getItem("pericon_pending_ref_code");
+        if (pending) setPromoParam(pending.trim().toUpperCase());
+      }
 
       const stored = localStorage.getItem("pericon_user");
       if (stored) {

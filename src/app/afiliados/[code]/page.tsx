@@ -61,7 +61,7 @@ function AffiliateDashboardContent() {
   const [errorMsg, setErrorMsg] = useState("");
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
 
-  const registerUrl = `https://pericon.lat/registro?ref=${encodeURIComponent(code)}`;
+  const registerUrl = `https://pericon.lat/demo?ref=${encodeURIComponent(code)}`;
 
   useEffect(() => {
     if (!code) return;
@@ -259,8 +259,8 @@ function AffiliateDashboardContent() {
                 Código QR Oficial para las Mesas
               </span>
               <p className="text-[11px] text-slate-300 leading-tight max-w-sm">
-                Tus clientes escanean este QR y reciben{" "}
-                <strong className="text-amber-300">+{bonusCoins} monedas de regalo</strong> al registrarse, quedando vinculados a tu comercio para siempre.
+                Tus clientes escanean este QR, prueban una mano gratis en vivo y reciben{" "}
+                <strong className="text-amber-300">{300 + bonusCoins} monedas de regalo</strong> al registrarse, quedando vinculados a tu comercio para siempre.
               </p>
 
               {qrDataUrl && (
@@ -285,7 +285,7 @@ function AffiliateDashboardContent() {
               </button>
 
               <div className="w-full bg-neutral-900 border border-slate-700 rounded-xl p-2.5 text-center">
-                <span className="text-[10px] text-slate-400 block">Enlace directo de registro de tus mesas:</span>
+                <span className="text-[10px] text-slate-400 block">Enlace directo (mano de prueba + registro) de tus mesas:</span>
                 <code className="text-xs font-bold text-amber-300 break-all select-all block mt-0.5">
                   {registerUrl}
                 </code>

@@ -232,7 +232,7 @@ export async function downloadRestaurantTableCardPng(opts: TableCardOptions): Pr
   // 10. Call to action & Gold Bonus Banner
   ctx.fillStyle = "#fef08a";
   ctx.font = "900 32px sans-serif";
-  ctx.fillText("ESCANEA EL QR • REGÍSTRATE Y JUEGA", cx, 792);
+  ctx.fillText("ESCANEA EL QR • PRUEBA UNA MANO Y GANA", cx, 792);
 
   ctx.save();
   ctx.shadowColor = "rgba(0, 0, 0, 0.4)";
