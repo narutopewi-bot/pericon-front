@@ -13,10 +13,10 @@ export async function generateQrDataUrl(url: string, width = 360): Promise<strin
 }
 
 export async function downloadQrOnlyPng(url: string, code: string): Promise<void> {
-  const dataUrl = await generateQrDataUrl(url, 600);
+  const dataUrl = await generateQrDataUrl(url, 2000);
   const a = document.createElement("a");
   a.href = dataUrl;
-  a.download = `QR_${code}_pericon.png`;
+  a.download = `QR_${code}_pericon_HD.png`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -80,18 +80,69 @@ function drawFittedText(
   ctx.fillText(text, x, y, maxWidth);
 }
 
+function triggerCanvasPngDownload(canvas: HTMLCanvasElement, filename: string): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof canvas.toBlob === "function") {
+      canvas.toBlob(
+        (blob) => {
+          if (blob) {
+            const blobUrl = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = blobUrl;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 4000);
+            resolve();
+            return;
+          }
+          const pngUrl = canvas.toDataURL("image/png");
+          const a = document.createElement("a");
+          a.href = pngUrl;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          resolve();
+        },
+        "image/png",
+        1.0
+      );
+      return;
+    }
+
+    const pngUrl = canvas.toDataURL("image/png");
+    const a = document.createElement("a");
+    a.href = pngUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    resolve();
+  });
+}
+
 /**
- * Generates a high-resolution printable PNG table card (800x1100) with official Pericón logo,
- * emerald casino styling, fanned Spanish cards, 3D gold coins and QR code.
+ * Generates an Ultra-HD printable PNG table card (3200x4400 px, 300 DPI print-ready)
+ * with official Pericón goat logo, emerald casino styling, fanned Spanish cards, 3D gold coins and QR code.
  */
 export async function downloadRestaurantTableCardPng(opts: TableCardOptions): Promise<void> {
   if (typeof window === "undefined") return;
 
+  const LOGICAL_W = 800;
+  const LOGICAL_H = 1100;
+  const PRINT_SCALE = 4; // 3200 x 4400 px Ultra HD (listo para impresión en gran formato / 300 DPI)
+
   const canvas = document.createElement("canvas");
-  canvas.width = 800;
-  canvas.height = 1100;
+  canvas.width = LOGICAL_W * PRINT_SCALE;
+  canvas.height = LOGICAL_H * PRINT_SCALE;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
+
+  ctx.scale(PRINT_SCALE, PRINT_SCALE);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
 
   // 1. Preload official branding assets in parallel (graceful fallback if unavailable)
   const [goatLogoImg, cardSwords, cardCups, cardGoldAce, cardGoldKnight, coinsStack, coinSingle] =
@@ -106,21 +157,21 @@ export async function downloadRestaurantTableCardPng(opts: TableCardOptions): Pr
     ]);
 
   // 2. Emerald casino vertical + radial glow background
-  const baseGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  const baseGrad = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
   baseGrad.addColorStop(0, "#043f30");
   baseGrad.addColorStop(0.45, "#065f46");
   baseGrad.addColorStop(1, "#022c22");
   ctx.fillStyle = baseGrad;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
-  const cx = canvas.width / 2;
-  const cy = canvas.height * 0.46;
+  const cx = LOGICAL_W / 2;
+  const cy = LOGICAL_H * 0.46;
   const radGlow = ctx.createRadialGradient(cx, cy, 30, cx, cy, 520);
   radGlow.addColorStop(0, "rgba(16, 185, 129, 0.35)");
   radGlow.addColorStop(0.55, "rgba(6, 95, 70, 0.12)");
   radGlow.addColorStop(1, "rgba(2, 44, 34, 0)");
   ctx.fillStyle = radGlow;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
   // 3. Subtle golden sunburst rays behind QR
   ctx.save();
@@ -141,13 +192,13 @@ export async function downloadRestaurantTableCardPng(opts: TableCardOptions): Pr
   ctx.strokeStyle = "#f59e0b";
   ctx.lineWidth = 10;
   ctx.beginPath();
-  ctx.roundRect(20, 20, canvas.width - 40, canvas.height - 40, 34);
+  ctx.roundRect(20, 20, LOGICAL_W - 40, LOGICAL_H - 40, 34);
   ctx.stroke();
 
   ctx.strokeStyle = "rgba(253, 224, 71, 0.6)";
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.roundRect(36, 36, canvas.width - 72, canvas.height - 72, 26);
+  ctx.roundRect(36, 36, LOGICAL_W - 72, LOGICAL_H - 72, 26);
   ctx.stroke();
 
   // 5. Top Hero: Official Pericón goat emblem with gold halo + PERICÓN + "¡JUEGA Y GANA DINERO REAL!"
@@ -208,7 +259,7 @@ export async function downloadRestaurantTableCardPng(opts: TableCardOptions): Pr
 
   // 8. Crisp white QR container
   const qrBoxSize = 410;
-  const qrBoxX = (canvas.width - qrBoxSize) / 2;
+  const qrBoxX = (LOGICAL_W - qrBoxSize) / 2;
   const qrBoxY = 326;
 
   ctx.save();
@@ -228,7 +279,7 @@ export async function downloadRestaurantTableCardPng(opts: TableCardOptions): Pr
 
   const qrCanvas = document.createElement("canvas");
   await QRCode.toCanvas(qrCanvas, opts.registerUrl, {
-    width: 362,
+    width: 362 * PRINT_SCALE,
     margin: 1,
     errorCorrectionLevel: "H",
     color: {
@@ -236,7 +287,10 @@ export async function downloadRestaurantTableCardPng(opts: TableCardOptions): Pr
       light: "#ffffff",
     },
   });
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
   ctx.drawImage(qrCanvas, qrBoxX + 24, qrBoxY + 24, 362, 362);
+  ctx.restore();
 
   // 9. Official 3D Gold Coins at corners
   drawRotatedAsset(ctx, coinSingle, 64, 112, 346, 22, 0.45);
@@ -284,11 +338,5 @@ export async function downloadRestaurantTableCardPng(opts: TableCardOptions): Pr
   ctx.fillStyle = "#f1f5f9";
   drawFittedText(ctx, `CÓDIGO: ${opts.code}  •  pericon.lat`, cx, 1020, 460, 700, 21, "monospace");
 
-  const pngUrl = canvas.toDataURL("image/png");
-  const a = document.createElement("a");
-  a.href = pngUrl;
-  a.download = `Tarjeta_Mesa_${opts.code}_ElPericon.png`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
+  await triggerCanvasPngDownload(canvas, `Tarjeta_Mesa_${opts.code}_ElPericon_HD.png`);
 }
