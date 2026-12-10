@@ -66,7 +66,9 @@ export default function GoogleButton({ onLoading }: GoogleButtonProps) {
       const deviceFingerprint = await getDeviceFingerprint();
       const pendingRef =
         typeof window !== "undefined"
-          ? sessionStorage.getItem("pericon_pending_ref_code") || undefined
+          ? sessionStorage.getItem("pericon_pending_ref_code") ||
+            localStorage.getItem("pericon_pending_ref_code") ||
+            undefined
           : undefined;
       const apiUrl = process.env.NEXT_PUBLIC_API_URL || "https://pericon-api-production.up.railway.app";
       const response = await fetch(`${apiUrl}/api/auth/google`, {
@@ -105,6 +107,7 @@ export default function GoogleButton({ onLoading }: GoogleButtonProps) {
         if (typeof window !== "undefined") {
           localStorage.setItem("pericon_user", JSON.stringify(result));
           sessionStorage.removeItem("pericon_pending_ref_code");
+          localStorage.removeItem("pericon_pending_ref_code");
         }
         router.push("/desk");
       }

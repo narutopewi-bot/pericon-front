@@ -16,19 +16,38 @@ export default function Home() {
   const player = useAppSelector((state: RootState) => state.gameplayer);
   const [mounted, setMounted] = React.useState(false);
   const [promoParam, setPromoParam] = React.useState<string>("");
+  const [partnerBadge, setPartnerBadge] = React.useState<{
+    businessName: string;
+    bonusCoinsReward: number;
+  } | null>(null);
 
   React.useEffect(() => {
     setMounted(true);
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const p = params.get("promo") || params.get("codigo") || params.get("ref");
-      if (p) {
-        const clean = p.trim().toUpperCase();
+      const pending =
+        sessionStorage.getItem("pericon_pending_ref_code") ||
+        localStorage.getItem("pericon_pending_ref_code");
+      const clean = (p || pending || "").trim().toUpperCase();
+
+      if (clean) {
         setPromoParam(clean);
         sessionStorage.setItem("pericon_pending_ref_code", clean);
-      } else {
-        const pending = sessionStorage.getItem("pericon_pending_ref_code");
-        if (pending) setPromoParam(pending.trim().toUpperCase());
+        localStorage.setItem("pericon_pending_ref_code", clean);
+
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL || "https://pericon-api-production.up.railway.app";
+        fetch(`${apiUrl}/api/feed/affiliate-badge/${encodeURIComponent(clean)}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((info) => {
+            if (info?.businessName) {
+              setPartnerBadge({
+                businessName: info.businessName,
+                bonusCoinsReward: Number(info.bonusCoinsReward ?? 100),
+              });
+            }
+          })
+          .catch(() => {});
       }
 
       const stored = localStorage.getItem("pericon_user");
@@ -99,11 +118,19 @@ export default function Home() {
         <div className="mt-4 flex flex-col items-center gap-3 w-full max-w-[340px] bg-black/75 backdrop-blur-md border-2 border-amber-500/40 rounded-3xl p-4 sm:p-5 shadow-2xl shadow-black/80">
           {promoParam && (
             <div className="w-full p-2.5 bg-gradient-to-r from-amber-500/25 via-yellow-500/20 to-amber-500/25 border border-amber-400 rounded-2xl text-center shadow-lg">
-              <p className="text-[10px] text-amber-300 font-black uppercase tracking-wider flex items-center justify-center gap-1">
-                <span>🎁</span> CUPÓN DE FLYER: {promoParam}
+              <p className="text-[10px] text-amber-300 font-black uppercase tracking-wider flex items-center justify-center gap-1 flex-wrap">
+                <span>🎁</span>
+                <span>{partnerBadge ? `INVITADO POR ${partnerBadge.businessName}` : `CUPÓN DE FLYER: ${promoParam}`}</span>
+                {partnerBadge && (
+                  <span className="bg-amber-400 text-neutral-950 font-black text-[9px] px-1.5 py-0.5 rounded uppercase">
+                    {promoParam}
+                  </span>
+                )}
               </p>
               <p className="text-[11px] text-amber-100 font-bold mt-0.5">
-                ¡Recibe +100 monedas extra de regalo al entrar!
+                {partnerBadge
+                  ? `¡Recibe ${300 + Math.max(0, partnerBadge.bonusCoinsReward)} monedas de regalo al crear tu cuenta!`
+                  : "¡Recibe +100 monedas extra de regalo al entrar!"}
               </p>
             </div>
           )}
@@ -168,7 +195,7 @@ export default function Home() {
               {/* Botón Manotazo de Prueba (Modo Demo de 1 mano sin registro) */}
               <Button
                 type="button"
-                onClick={() => router.push(promoParam ? `/demo?promo=${encodeURIComponent(promoParam)}` : "/demo")}
+                onClick={() => router.push(promoParam ? `/demo?promo=${encodeURIComponent(promoParam)}&play=1` : "/demo")}
                 className="z-30 w-full h-auto py-2.5 px-3 bg-gradient-to-r from-emerald-500 via-green-600 to-emerald-500 hover:from-emerald-400 hover:to-green-500 text-white font-black shadow-xl shadow-emerald-950/60 rounded-2xl border-2 border-emerald-300 hover:scale-[1.02] active:scale-95 transition-all flex flex-col items-center justify-center gap-1 whitespace-normal">
                 <div className="flex items-center gap-1.5">
                   <span className="text-base">🃏</span>

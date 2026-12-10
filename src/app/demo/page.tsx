@@ -60,14 +60,17 @@ interface PartnerBadgeInfo {
 function DemoGameContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const rawQrRef = (searchParams.get("ref") || "").trim().toUpperCase();
   const rawFromUrl = (
-    searchParams.get("ref") ||
+    rawQrRef ||
     searchParams.get("promo") ||
     searchParams.get("codigo") ||
     ""
   )
     .trim()
     .toUpperCase();
+  const forcePlayDemo = searchParams.get("play") === "1";
+  const shouldRedirectToHome = Boolean(rawQrRef) && !forcePlayDemo;
 
   const [activeRefCode, setActiveRefCode] = useState<string>(rawFromUrl || "DEMO400");
   const [partnerBadge, setPartnerBadge] = useState<PartnerBadgeInfo | null>(null);
@@ -126,18 +129,33 @@ function DemoGameContent() {
   };
 
   useEffect(() => {
+    if (shouldRedirectToHome) return;
     dealHand();
-  }, []);
+  }, [shouldRedirectToHome]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const resolved = (rawFromUrl || sessionStorage.getItem("pericon_pending_ref_code") || "")
+    const resolved = (
+      rawFromUrl ||
+      sessionStorage.getItem("pericon_pending_ref_code") ||
+      localStorage.getItem("pericon_pending_ref_code") ||
+      ""
+    )
       .trim()
       .toUpperCase();
-    if (!resolved) return;
 
-    setActiveRefCode(resolved);
-    sessionStorage.setItem("pericon_pending_ref_code", resolved);
+    if (resolved) {
+      setActiveRefCode(resolved);
+      sessionStorage.setItem("pericon_pending_ref_code", resolved);
+      localStorage.setItem("pericon_pending_ref_code", resolved);
+    }
+
+    if (shouldRedirectToHome && rawQrRef) {
+      router.replace(`/?ref=${encodeURIComponent(rawQrRef)}`);
+      return;
+    }
+
+    if (!resolved) return;
 
     const apiUrl = process.env.NEXT_PUBLIC_API_URL || "https://pericon-api-production.up.railway.app";
     fetch(`${apiUrl}/api/feed/affiliate-badge/${encodeURIComponent(resolved)}`)
@@ -151,9 +169,18 @@ function DemoGameContent() {
         }
       })
       .catch(() => {});
-  }, [rawFromUrl]);
+  }, [rawFromUrl, rawQrRef, shouldRedirectToHome, router]);
 
   const totalWelcomeCoins = 300 + (partnerBadge ? Math.max(0, partnerBadge.bonusCoinsReward) : 100);
+
+  if (shouldRedirectToHome) {
+    return (
+      <div className="min-h-screen bg-[#0d0907] flex flex-col items-center justify-center text-amber-300 text-sm gap-2">
+        <span className="text-2xl animate-pulse">🃏</span>
+        <span>Entrando a El Pericón...</span>
+      </div>
+    );
+  }
 
   // Jugar carta del jugador
   const playPlayerCard = (card: DemoCard) => {
