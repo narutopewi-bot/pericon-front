@@ -60,7 +60,7 @@ export default function GameHeaderMenu({
   };
 
   return (
-    <header className="w-full max-w-[100vw] bg-black/75 backdrop-blur-md border-b border-amber-500/40 px-2 sm:px-4 py-1 sm:py-2 z-40 relative select-none">
+    <header className="w-full max-w-[100vw] bg-black/75 backdrop-blur-md border-b border-amber-500/40 px-1.5 sm:px-4 py-1.5 sm:py-2 z-40 relative select-none">
       <div className="max-w-6xl mx-auto flex items-center justify-between gap-1 sm:gap-2">
         {/* Brand / Logo & Inicio */}
         <div className="flex items-center shrink-0">
@@ -75,13 +75,13 @@ export default function GameHeaderMenu({
               height={25}
               alt="Pericón"
               priority
-              className="h-5 sm:h-7 w-auto"
+              className="h-4 sm:h-7 w-auto"
             />
           </button>
         </div>
 
         {/* Ficha de Jugador con Nivel, Monedero, Acceso Directo Admin & Menú 3 Puntos */}
-        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
           {/* Tarjeta del Jugador (Clickeable -> Abre Perfil) */}
           <button
             onClick={onOpenProfile}
@@ -97,7 +97,7 @@ export default function GameHeaderMenu({
             </div>
 
             <div className="flex flex-col items-start text-left leading-tight">
-              <span className="text-[10px] sm:text-xs font-bold text-amber-100 group-hover:text-amber-300 transition max-w-[45px] xs:max-w-[70px] sm:max-w-[120px] truncate">
+              <span className="text-[10px] sm:text-xs font-bold text-amber-100 group-hover:text-amber-300 transition max-w-[38px] sm:max-w-[120px] truncate">
                 {player.name || "Jugador"}
               </span>
               <span className={`text-[7.5px] sm:text-[9px] font-black uppercase tracking-wider flex items-center gap-0.5 ${levelInfo.badgeTextColor}`}>
@@ -108,20 +108,44 @@ export default function GameHeaderMenu({
             </div>
           </button>
 
-          {/* Monedero / Wallet Widget (Clickeable -> Abre Monedero) */}
+          {/* Monedero / Botón Llamativo de Recargar Monedas (Clickeable -> Abre Monedero) */}
           <button
             onClick={onOpenWallet}
-            title="Abrir Monedero y Recargas"
-            className="flex items-center gap-1 bg-gradient-to-r from-amber-950/90 to-yellow-950/90 hover:from-amber-900 hover:to-yellow-900 border border-amber-400/60 rounded-full py-0.5 px-1.5 sm:py-1 sm:px-2.5 transition shadow-sm group active:scale-95"
+            title="Recargar monedas y abrir monedero"
+            aria-label="Recargar monedas"
+            className="relative overflow-hidden flex items-center gap-1.5 sm:gap-2.5 bg-gradient-to-r from-[#2c1905] via-[#4f2e07] to-[#0f351e] hover:from-[#3d2308] hover:via-[#653b09] hover:to-[#164a2a] border-2 border-amber-400 hover:border-yellow-300 rounded-full py-1 px-2 sm:py-1.5 sm:px-3.5 transition-all duration-200 animate-recharge-glow group active:scale-95 shrink-0"
           >
-            <div className="w-3.5 h-3.5 sm:w-5 sm:h-5 relative group-hover:rotate-12 transition transform shrink-0">
-              <Image src="/coin.png" fill alt="Moneda" className="object-contain" />
+            {/* Destello diagonal animado */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-transparent via-white/30 to-transparent animate-recharge-shimmer"
+            />
+
+            {/* Moneda 3D girando continuamente con halo dorado */}
+            <div className="relative flex items-center justify-center shrink-0">
+              <span
+                aria-hidden="true"
+                className="absolute inset-0 rounded-full bg-amber-400/40 blur-[4px] group-hover:bg-yellow-300/60 transition"
+              />
+              <div className="w-6 h-6 sm:w-8 sm:h-8 relative animate-coin-spin">
+                <Image src="/coin.png" fill alt="Moneda" className="object-contain" />
+              </div>
             </div>
-            <span className="text-[10px] sm:text-xs font-black text-amber-200">
-              {player.coins.toLocaleString()}
-            </span>
-            <span className="w-3.5 h-3.5 sm:w-4 sm:h-4 bg-amber-500 text-black font-extrabold text-[8px] sm:text-[10px] rounded-full flex items-center justify-center group-hover:scale-110 transition ml-0.5">
-              +
+
+            {/* Saldo de monedas */}
+            <div className="relative z-10 flex flex-col items-start leading-none">
+              <span className="text-xs sm:text-sm font-black text-amber-100 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] tabular-nums">
+                {player.coins.toLocaleString()}
+              </span>
+              <span className="hidden sm:block text-[8px] font-extrabold uppercase tracking-wider text-amber-300/90 mt-0.5">
+                Monedas
+              </span>
+            </div>
+
+            {/* Insignia CTA de Recargar */}
+            <span className="relative z-10 flex items-center gap-0.5 sm:gap-1 bg-gradient-to-r from-emerald-400 via-green-400 to-lime-300 group-hover:from-emerald-300 group-hover:to-lime-200 text-slate-950 font-black text-[9.5px] sm:text-xs uppercase tracking-tight sm:tracking-wide px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full shadow-[0_0_10px_rgba(52,211,153,0.7)] border border-emerald-100/80 group-hover:scale-105 transition-transform whitespace-nowrap">
+              <span className="text-[11px] sm:text-sm leading-none font-black">+</span>
+              <span>Recargar</span>
             </span>
           </button>
 
