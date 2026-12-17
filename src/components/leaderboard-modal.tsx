@@ -42,6 +42,8 @@ export default function LeaderboardModal({ isOpen, onClose }: LeaderboardModalPr
   const [players, setPlayers] = useState<LeaderboardUser[]>([]);
   const [dailyPlayers, setDailyPlayers] = useState<DailyUser[]>([]);
   const [yesterdayWinners, setYesterdayWinners] = useState<YesterdayWinner[]>([]);
+  const [yesterdayDate, setYesterdayDate] = useState<string>("");
+  const [minWinsRequired, setMinWinsRequired] = useState<number>(2);
   const [secondsRemaining, setSecondsRemaining] = useState<number>(0);
   const [loading, setLoading] = useState(false);
 
@@ -59,6 +61,10 @@ export default function LeaderboardModal({ isOpen, onClose }: LeaderboardModalPr
           if (data) {
             setDailyPlayers(data.players || []);
             setYesterdayWinners(data.yesterdayWinners || []);
+            setYesterdayDate(data.yesterdayDate || "");
+            if (typeof data.minWinsRequired === "number") {
+              setMinWinsRequired(data.minWinsRequired);
+            }
             setSecondsRemaining(data.secondsRemaining || 0);
           }
         })
@@ -192,9 +198,32 @@ export default function LeaderboardModal({ isOpen, onClose }: LeaderboardModalPr
               </div>
 
               <div className="flex items-center justify-between text-[10px] text-slate-400 mt-2 px-1">
-                <span>🛡️ Mínimo 5 victorias para calificar</span>
+                <span>🛡️ Mínimo {minWinsRequired} victorias para calificar</span>
                 <span className="text-emerald-400 font-bold">🚫 Solo Humanos (Cero Bots)</span>
               </div>
+
+              {yesterdayWinners.length > 0 && (
+                <div className="mt-2.5 pt-2 border-t border-amber-500/20 text-left">
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-emerald-300">
+                      🏅 Historial de Ganadores ({yesterdayDate || "Ayer"})
+                    </span>
+                    <span className="text-[9px] text-emerald-400/80 font-bold">Premios entregados</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {yesterdayWinners.map((yw) => (
+                      <span
+                        key={`${yw.rank}-${yw.username}`}
+                        className="inline-flex items-center gap-1 text-[10px] bg-black/55 border border-amber-500/30 rounded-lg px-2 py-0.5 text-amber-100"
+                      >
+                        <span>{yw.rank === 1 ? "🥇" : yw.rank === 2 ? "🥈" : "🥉"}</span>
+                        <strong className="text-white">{yw.username}</strong>
+                        <span className="text-emerald-300 font-bold">({yw.winsCount}V → +{yw.prizeCoins}🪙)</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -241,13 +270,13 @@ export default function LeaderboardModal({ isOpen, onClose }: LeaderboardModalPr
                         </div>
                         <div className="text-[11px] text-amber-200/70">
                           <strong className="text-green-400 font-extrabold">{p.dailyWins} Victorias Hoy</strong>
-                          {p.dailyWins >= 5 ? (
+                          {p.dailyWins >= minWinsRequired ? (
                             <span className="ml-2 text-[9px] bg-emerald-950 border border-emerald-500/50 text-emerald-300 px-1.5 py-0.2 rounded font-bold">
                               ✓ Calificado al Premio
                             </span>
                           ) : (
                             <span className="ml-2 text-[9px] text-slate-400">
-                              (Faltan {5 - p.dailyWins} para calificar)
+                              (Faltan {Math.max(1, minWinsRequired - p.dailyWins)} para calificar)
                             </span>
                           )}
                         </div>

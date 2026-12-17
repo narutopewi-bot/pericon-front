@@ -427,6 +427,7 @@ export default function AdminPage() {
   const [reactivationLoading, setReactivationLoading] = useState<boolean>(false);
   const [creditingIds, setCreditingIds] = useState<{ [key: number]: boolean }>({});
   const [creditedIds, setCreditedIds] = useState<{ [key: number]: boolean }>({});
+  const [batchCrediting, setBatchCrediting] = useState<boolean>(false);
 
 
   // Formulario de Creación de Cupón
@@ -505,6 +506,11 @@ export default function AdminPage() {
   };
 
   const handleCreditAndOpenWA = async (candidate: ReactivationCandidate) => {
+    if (creditedIds[candidate.id] || candidate.reactivationCount > 0) {
+      window.open(candidate.waUrl, "_blank");
+      return;
+    }
+
     setCreditingIds(prev => ({ ...prev, [candidate.id]: true }));
     try {
       const res = await adminFetch(`${apiUrl}/api/admin/reactivation/credit-user`, {
@@ -547,6 +553,61 @@ export default function AdminPage() {
       });
     } finally {
       setCreditingIds(prev => ({ ...prev, [candidate.id]: false }));
+    }
+  };
+
+  const handleBatchCreditReactivation = async () => {
+    const pending = reactivationCandidates.filter(c => !creditedIds[c.id] && c.reactivationCount === 0);
+    if (pending.length === 0) {
+      Swal.fire({
+        icon: "info",
+        title: "Lote ya acreditado",
+        text: "Todos los jugadores visibles en este lote ya tienen sus 300 monedas acreditadas. Ahora puedes enviarles el mensaje con 'Reenviar WA' o pasar al siguiente lote.",
+        background: "#180e07",
+        color: "#fef3c7"
+      });
+      return;
+    }
+
+    setBatchCrediting(true);
+    try {
+      const res = await adminFetch(`${apiUrl}/api/admin/reactivation/credit-batch`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userIds: pending.map(p => p.id), bonusCoins: 300 })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const mapById: Record<number, any> = {};
+        (data.credited || []).forEach((item: any) => {
+          mapById[item.userId] = item;
+        });
+
+        setCreditedIds(prev => {
+          const next = { ...prev };
+          Object.keys(mapById).forEach(k => { next[Number(k)] = true; });
+          return next;
+        });
+        setUsers(prev => prev.map(u => mapById[u.id] ? { ...u, coins: mapById[u.id].newCoins } : u));
+        setReactivationCandidates(prev => prev.map(c => mapById[c.id] ? { ...c, coins: mapById[c.id].newCoins, reactivationCount: 1, lastReactivatedAt: data.reactivatedAt } : c));
+        setReactivationTotalEligible(prev => Math.max(0, prev - (data.creditedCount || 0)));
+
+        Swal.fire({
+          icon: "success",
+          title: `¡+${(data.creditedCount || 0) * 300} Monedas Acreditadas al Lote!`,
+          text: `Se sumaron +300 monedas a ${data.creditedCount} jugador(es). Ahora solo haz clic en 'Reenviar WA' en cada tarjeta para enviarles el aviso por tu WhatsApp.`,
+          background: "#180e07",
+          color: "#fef3c7",
+          confirmButtonColor: "#10b981"
+        });
+      } else {
+        const err = await res.json().catch(() => ({}));
+        alert(err.message || "No se pudo acreditar el lote.");
+      }
+    } catch {
+      alert("Error de conexión al acreditar el lote.");
+    } finally {
+      setBatchCrediting(false);
     }
   };
 
@@ -4578,6 +4639,15 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
                   >
                     <span>{reactivationLoading ? "⏳" : "🔄"}</span>
                     <span>{reactivationLoading ? "Cargando..." : "Refrescar Lote"}</span>
+                  </button>
+
+                  <button
+                    onClick={handleBatchCreditReactivation}
+                    disabled={batchCrediting || reactivationLoading || reactivationCandidates.length === 0}
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 active:scale-95 text-black text-xs font-black shadow-lg shadow-amber-500/30 transition disabled:opacity-50"
+                  >
+                    <span>{batchCrediting ? "⏳" : "⚡"}</span>
+                    <span>{batchCrediting ? "Acreditando..." : "Acreditar 300 🪙 al Lote"}</span>
                   </button>
                 </div>
               </div>
