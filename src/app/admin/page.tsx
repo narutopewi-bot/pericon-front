@@ -369,6 +369,12 @@ export default function AdminPage() {
   const [botDifficultyMode, setBotDifficultyMode] = useState<"facil" | "medio" | "dificil">("medio");
   const [botDifficultyLoading, setBotDifficultyLoading] = useState(false);
   const [virtualBots, setVirtualBots] = useState<VirtualBotItem[]>([]);
+  const [botRotationStatus, setBotRotationStatus] = useState<{
+    autoRotateEnabled: boolean;
+    lastRotateVzla: string;
+    nextRotateVzla: string;
+  } | null>(null);
+  const [botRotatingNow, setBotRotatingNow] = useState(false);
   const [updatingBotId, setUpdatingBotId] = useState<number | null>(null);
   const [updatingUserDiffId, setUpdatingUserDiffId] = useState<number | null>(null);
   const [cheData, setCheData] = useState<any>(null);
@@ -691,12 +697,58 @@ export default function AdminPage() {
 
   const fetchVirtualBots = async () => {
     try {
-      const res = await adminFetch(`${apiUrl}/api/admin/virtual-bots`);
-      if (res.ok) {
-        setVirtualBots(await res.json());
+      const [botsRes, statusRes] = await Promise.all([
+        adminFetch(`${apiUrl}/api/admin/virtual-bots`),
+        adminFetch(`${apiUrl}/api/admin/virtual-bots/rotation-status`).catch(() => null),
+      ]);
+      if (botsRes.ok) {
+        setVirtualBots(await botsRes.json());
+      }
+      if (statusRes && statusRes.ok) {
+        setBotRotationStatus(await statusRes.json());
       }
     } catch (e) {
       console.error("Error al cargar bots virtuales:", e);
+    }
+  };
+
+  const handleRotateBotsNow = async () => {
+    setBotRotatingNow(true);
+    try {
+      const res = await adminFetch(`${apiUrl}/api/admin/virtual-bots/rotate-now`, {
+        method: "POST",
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.status) setBotRotationStatus(data.status);
+        await fetchVirtualBots();
+        setActionMessage(`🔄 ${data.message || "Nombres de bots rotados con éxito."}`);
+      } else {
+        const err = await res.json().catch(() => ({}));
+        alert(err.message || "No se pudieron rotar los nombres de los bots.");
+      }
+    } catch {
+      alert("Error de conexión al rotar nombres.");
+    } finally {
+      setBotRotatingNow(false);
+    }
+  };
+
+  const handleToggleBotAutoRotate = async () => {
+    const nextEnabled = !(botRotationStatus?.autoRotateEnabled ?? true);
+    try {
+      const res = await adminFetch(`${apiUrl}/api/admin/virtual-bots/rotation-toggle`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: nextEnabled }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.status) setBotRotationStatus(data.status);
+        setActionMessage(`✅ ${data.message}`);
+      }
+    } catch {
+      alert("Error de conexión al cambiar estado de rotación automática.");
     }
   };
 
@@ -6070,11 +6122,40 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
                       <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">
                         Infill Automático (30 - 40s)
                       </span>
+                      <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-amber-950/80 text-amber-300 border border-amber-500/40">
+                        🔄 Cambio de Nombre c/24h: {(botRotationStatus?.autoRotateEnabled ?? true) ? "Activo" : "Pausado"}
+                      </span>
                     </div>
                     <p className="text-xs text-amber-200/70 mt-0.5">
-                      Personajes autónomos que entran a jugar 1vs1 si un usuario espera sin encontrar rival humano. Puedes cambiarles el nombre manualmente en cualquier momento con el botón ✏️.
+                      Personajes autónomos que entran a jugar 1vs1 si un usuario espera sin encontrar rival humano. Cambian de nombre automáticamente cada 24 horas o manualmente con ✏️.
                     </p>
+                    {botRotationStatus && (
+                      <p className="text-[11px] text-emerald-300/80 mt-1">
+                        Última rotación: <strong className="text-white">{botRotationStatus.lastRotateVzla}</strong> · Próxima: <strong className="text-amber-300">{botRotationStatus.nextRotateVzla}</strong>
+                      </p>
+                    )}
                   </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={handleToggleBotAutoRotate}
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition ${
+                      (botRotationStatus?.autoRotateEnabled ?? true)
+                        ? "bg-emerald-950/70 text-emerald-300 border-emerald-500/40 hover:bg-emerald-900/70"
+                        : "bg-zinc-900 text-zinc-300 border-zinc-700 hover:bg-zinc-800"
+                    }`}
+                  >
+                    {(botRotationStatus?.autoRotateEnabled ?? true) ? "⏸️ Pausar c/24h" : "▶️ Activar c/24h"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={botRotatingNow}
+                    onClick={handleRotateBotsNow}
+                    className="px-3 py-1.5 rounded-xl text-[11px] font-black bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-black shadow-md transition active:scale-95 disabled:opacity-50"
+                  >
+                    {botRotatingNow ? "Rotando..." : "🔄 Rotar Nombres Ahora"}
+                  </button>
                 </div>
               </div>
 
