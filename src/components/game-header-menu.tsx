@@ -63,7 +63,7 @@ export default function GameHeaderMenu({
     <header className="w-full max-w-[100vw] bg-black/80 backdrop-blur-md border-b border-amber-500/40 px-2.5 sm:px-4 py-1.5 sm:py-2 z-40 relative select-none">
       <div className="max-w-6xl mx-auto flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-1.5 gap-y-1.5 sm:gap-2">
         {/* 1. Brand / Logo & Inicio (Siempre arriba a la izquierda) */}
-        <div className="order-1 mr-auto flex items-center shrink-0">
+        <div className="order-1 sm:mr-auto flex items-center shrink-0">
           <button
             onClick={() => router.push("/")}
             className="flex items-center hover:opacity-90 active:scale-95 transition"
@@ -80,31 +80,33 @@ export default function GameHeaderMenu({
           </button>
         </div>
 
-        {/* 2. Tarjeta del Jugador (Arriba derecha en móvil, junto al monedero en PC) */}
-        <button
-          onClick={onOpenProfile}
-          title="Ver mi perfil y nivel"
-          className="order-2 flex items-center gap-1.5 bg-[#2a1708]/90 hover:bg-[#3d220c] border border-amber-500/50 rounded-full py-1 px-2 sm:px-2.5 transition shadow-sm group active:scale-95 min-w-0"
-        >
-          <div className="relative w-5 h-5 sm:w-7 sm:h-7 rounded-full border border-amber-400 overflow-hidden bg-black/40 flex items-center justify-center text-[10px] sm:text-xs font-black text-amber-300 shrink-0">
-            <img
-              src={player.avatarUrl && player.avatarUrl.length > 5 ? player.avatarUrl : "/avatar.png"}
-              alt={player.name || "Jugador"}
-              className="w-full h-full object-cover rounded-full"
-            />
-          </div>
+        {/* 2. Tarjeta del Jugador (Centrada en fila 1 en móvil, junto al monedero en PC) */}
+        <div className="order-2 flex-1 sm:flex-none flex justify-center min-w-0">
+          <button
+            onClick={onOpenProfile}
+            title="Ver mi perfil y nivel"
+            className="flex items-center gap-1.5 bg-[#2a1708]/90 hover:bg-[#3d220c] border border-amber-500/50 rounded-full py-1 px-2 sm:px-2.5 transition shadow-sm group active:scale-95 max-w-full min-w-0"
+          >
+            <div className="relative w-5 h-5 sm:w-7 sm:h-7 rounded-full border border-amber-400 overflow-hidden bg-black/40 flex items-center justify-center text-[10px] sm:text-xs font-black text-amber-300 shrink-0">
+              <img
+                src={player.avatarUrl && player.avatarUrl.length > 5 ? player.avatarUrl : "/avatar.png"}
+                alt={player.name || "Jugador"}
+                className="w-full h-full object-cover rounded-full"
+              />
+            </div>
 
-          <div className="flex flex-col items-start text-left leading-tight min-w-0">
-            <span className="text-[11px] sm:text-xs font-bold text-amber-100 group-hover:text-amber-300 transition max-w-[85px] sm:max-w-[120px] truncate">
-              {player.name || "Jugador"}
-            </span>
-            <span className={`text-[8px] sm:text-[9px] font-black uppercase tracking-wider flex items-center gap-0.5 ${levelInfo.badgeTextColor}`}>
-              <span>{levelInfo.badge}</span>
-              <span className="hidden sm:inline">Nivel {levelInfo.level}</span>
-              <span className="sm:hidden">Nv.{levelInfo.level}</span>
-            </span>
-          </div>
-        </button>
+            <div className="flex flex-col items-start text-left leading-tight min-w-0">
+              <span className="text-[11px] sm:text-xs font-bold text-amber-100 group-hover:text-amber-300 transition max-w-[95px] sm:max-w-[120px] truncate">
+                {player.name || "Jugador"}
+              </span>
+              <span className={`text-[8px] sm:text-[9px] font-black uppercase tracking-wider flex items-center gap-0.5 ${levelInfo.badgeTextColor}`}>
+                <span>{levelInfo.badge}</span>
+                <span className="hidden sm:inline">Nivel {levelInfo.level}</span>
+                <span className="sm:hidden">Nv.{levelInfo.level}</span>
+              </span>
+            </div>
+          </button>
+        </div>
 
         {/* 3. Botón Llamativo de Recargar Monedas (Fila completa en móvil; integrado en fila única en PC) */}
         <button
@@ -151,14 +153,14 @@ export default function GameHeaderMenu({
 
         {/* 4. Controles de Acceso (Admin, Ranking y Menú 3 Puntos - Siempre visibles arriba a la derecha) */}
         <div className="order-3 sm:order-4 flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {/* Botón directo de Administrador para Guardian (Compacto en móvil, completo en PC) */}
+          {/* Botón directo de Administrador para Guardian (Círculo centrado en móvil, píldora completa en PC) */}
           {isGuardian && (
             <button
               onClick={handleOpenAdmin}
               title="Panel de Administrador (Guardian)"
-              className="flex items-center gap-1 bg-gradient-to-r from-yellow-500/25 to-amber-500/25 hover:from-yellow-500/40 hover:to-amber-500/40 text-yellow-300 border border-yellow-400/60 rounded-full py-1 px-2 text-[11px] sm:text-xs font-black transition shadow-sm active:scale-95"
+              className="flex items-center justify-center gap-1 w-7 h-7 sm:w-auto sm:h-auto sm:py-1 sm:px-2.5 bg-gradient-to-r from-yellow-500/25 to-amber-500/25 hover:from-yellow-500/40 hover:to-amber-500/40 text-yellow-300 border border-yellow-400/60 rounded-full text-xs font-black transition shadow-sm active:scale-95 shrink-0"
             >
-              <span>🛡️</span>
+              <span className="leading-none flex items-center justify-center">🛡️</span>
               <span className="hidden sm:inline">Admin</span>
             </button>
           )}
