@@ -60,10 +60,10 @@ export default function GameHeaderMenu({
   };
 
   return (
-    <header className="w-full max-w-[100vw] bg-black/75 backdrop-blur-md border-b border-amber-500/40 px-1.5 sm:px-4 py-1.5 sm:py-2 z-40 relative select-none">
-      <div className="max-w-6xl mx-auto flex items-center justify-between gap-1 sm:gap-2">
-        {/* Brand / Logo & Inicio */}
-        <div className="flex items-center shrink-0">
+    <header className="w-full max-w-[100vw] bg-black/80 backdrop-blur-md border-b border-amber-500/40 px-2.5 sm:px-4 py-1.5 sm:py-2 z-40 relative select-none">
+      <div className="max-w-6xl mx-auto flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-1.5 gap-y-1.5 sm:gap-2">
+        {/* 1. Brand / Logo & Inicio (Siempre arriba a la izquierda) */}
+        <div className="order-1 mr-auto flex items-center shrink-0">
           <button
             onClick={() => router.push("/")}
             className="flex items-center hover:opacity-90 active:scale-95 transition"
@@ -75,89 +75,91 @@ export default function GameHeaderMenu({
               height={25}
               alt="Pericón"
               priority
-              className="h-4 sm:h-7 w-auto"
+              className="h-5 sm:h-7 w-auto"
             />
           </button>
         </div>
 
-        {/* Ficha de Jugador con Nivel, Monedero, Acceso Directo Admin & Menú 3 Puntos */}
-        <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
-          {/* Tarjeta del Jugador (Clickeable -> Abre Perfil) */}
-          <button
-            onClick={onOpenProfile}
-            title="Ver mi perfil y nivel"
-            className="flex items-center gap-1 sm:gap-1.5 bg-[#2a1708]/90 hover:bg-[#3d220c] border border-amber-500/50 rounded-full py-0.5 px-1.5 sm:py-1 sm:px-2.5 transition shadow-sm group active:scale-95"
-          >
-            <div className="relative w-5 h-5 sm:w-7 sm:h-7 rounded-full border border-amber-400 overflow-hidden bg-black/40 flex items-center justify-center text-[10px] sm:text-xs font-black text-amber-300 shrink-0">
-              <img
-                src={player.avatarUrl && player.avatarUrl.length > 5 ? player.avatarUrl : "/avatar.png"}
-                alt={player.name || "Jugador"}
-                className="w-full h-full object-cover rounded-full"
-              />
-            </div>
-
-            <div className="flex flex-col items-start text-left leading-tight">
-              <span className="text-[10px] sm:text-xs font-bold text-amber-100 group-hover:text-amber-300 transition max-w-[38px] sm:max-w-[120px] truncate">
-                {player.name || "Jugador"}
-              </span>
-              <span className={`text-[7.5px] sm:text-[9px] font-black uppercase tracking-wider flex items-center gap-0.5 ${levelInfo.badgeTextColor}`}>
-                <span>{levelInfo.badge}</span>
-                <span className="hidden sm:inline">Nivel {levelInfo.level}</span>
-                <span className="sm:hidden">Nv.{levelInfo.level}</span>
-              </span>
-            </div>
-          </button>
-
-          {/* Monedero / Botón Llamativo de Recargar Monedas (Clickeable -> Abre Monedero) */}
-          <button
-            onClick={onOpenWallet}
-            title="Recargar monedas y abrir monedero"
-            aria-label="Recargar monedas"
-            className="relative overflow-hidden flex items-center gap-1.5 sm:gap-2.5 bg-gradient-to-r from-[#2c1905] via-[#4f2e07] to-[#0f351e] hover:from-[#3d2308] hover:via-[#653b09] hover:to-[#164a2a] border-2 border-amber-400 hover:border-yellow-300 rounded-full py-1 px-2 sm:py-1.5 sm:px-3.5 transition-all duration-200 animate-recharge-glow group active:scale-95 shrink-0"
-          >
-            {/* Destello diagonal animado */}
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-transparent via-white/30 to-transparent animate-recharge-shimmer"
+        {/* 2. Tarjeta del Jugador (Arriba derecha en móvil, junto al monedero en PC) */}
+        <button
+          onClick={onOpenProfile}
+          title="Ver mi perfil y nivel"
+          className="order-2 flex items-center gap-1.5 bg-[#2a1708]/90 hover:bg-[#3d220c] border border-amber-500/50 rounded-full py-1 px-2 sm:px-2.5 transition shadow-sm group active:scale-95 min-w-0"
+        >
+          <div className="relative w-5 h-5 sm:w-7 sm:h-7 rounded-full border border-amber-400 overflow-hidden bg-black/40 flex items-center justify-center text-[10px] sm:text-xs font-black text-amber-300 shrink-0">
+            <img
+              src={player.avatarUrl && player.avatarUrl.length > 5 ? player.avatarUrl : "/avatar.png"}
+              alt={player.name || "Jugador"}
+              className="w-full h-full object-cover rounded-full"
             />
+          </div>
 
+          <div className="flex flex-col items-start text-left leading-tight min-w-0">
+            <span className="text-[11px] sm:text-xs font-bold text-amber-100 group-hover:text-amber-300 transition max-w-[85px] sm:max-w-[120px] truncate">
+              {player.name || "Jugador"}
+            </span>
+            <span className={`text-[8px] sm:text-[9px] font-black uppercase tracking-wider flex items-center gap-0.5 ${levelInfo.badgeTextColor}`}>
+              <span>{levelInfo.badge}</span>
+              <span className="hidden sm:inline">Nivel {levelInfo.level}</span>
+              <span className="sm:hidden">Nv.{levelInfo.level}</span>
+            </span>
+          </div>
+        </button>
+
+        {/* 3. Botón Llamativo de Recargar Monedas (Fila completa en móvil; integrado en fila única en PC) */}
+        <button
+          onClick={onOpenWallet}
+          title="Recargar monedas y abrir monedero"
+          aria-label="Recargar monedas"
+          className="order-4 sm:order-3 basis-full sm:basis-auto w-full sm:w-auto relative overflow-hidden flex items-center justify-between sm:justify-start gap-2 sm:gap-2.5 bg-gradient-to-r from-[#2c1905] via-[#4f2e07] to-[#0f351e] hover:from-[#3d2308] hover:via-[#653b09] hover:to-[#164a2a] border-2 border-amber-400 hover:border-yellow-300 rounded-2xl sm:rounded-full py-1.5 px-3 sm:py-1.5 sm:px-3.5 transition-all duration-200 animate-recharge-glow group active:scale-[0.99] sm:active:scale-95 shrink-0"
+        >
+          {/* Destello diagonal animado */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-0 w-12 bg-gradient-to-r from-transparent via-white/30 to-transparent animate-recharge-shimmer"
+          />
+
+          <div className="relative z-10 flex items-center gap-2 sm:gap-2.5">
             {/* Moneda 3D girando continuamente con halo dorado */}
             <div className="relative flex items-center justify-center shrink-0">
               <span
                 aria-hidden="true"
                 className="absolute inset-0 rounded-full bg-amber-400/40 blur-[4px] group-hover:bg-yellow-300/60 transition"
               />
-              <div className="w-6 h-6 sm:w-8 sm:h-8 relative animate-coin-spin">
+              <div className="w-7 h-7 sm:w-8 sm:h-8 relative animate-coin-spin">
                 <Image src="/coin.png" fill alt="Moneda" className="object-contain" />
               </div>
             </div>
 
             {/* Saldo de monedas */}
-            <div className="relative z-10 flex flex-col items-start leading-none">
-              <span className="text-xs sm:text-sm font-black text-amber-100 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] tabular-nums">
+            <div className="flex items-baseline sm:flex-col sm:items-start gap-1.5 sm:gap-0 leading-none">
+              <span className="text-sm font-black text-amber-100 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] tabular-nums">
                 {player.coins.toLocaleString()}
               </span>
-              <span className="hidden sm:block text-[8px] font-extrabold uppercase tracking-wider text-amber-300/90 mt-0.5">
+              <span className="text-[10px] sm:text-[8px] font-extrabold uppercase tracking-wider text-amber-300/90 sm:mt-0.5">
                 Monedas
               </span>
             </div>
+          </div>
 
-            {/* Insignia CTA de Recargar */}
-            <span className="relative z-10 flex items-center gap-0.5 sm:gap-1 bg-gradient-to-r from-emerald-400 via-green-400 to-lime-300 group-hover:from-emerald-300 group-hover:to-lime-200 text-slate-950 font-black text-[9.5px] sm:text-xs uppercase tracking-tight sm:tracking-wide px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full shadow-[0_0_10px_rgba(52,211,153,0.7)] border border-emerald-100/80 group-hover:scale-105 transition-transform whitespace-nowrap">
-              <span className="text-[11px] sm:text-sm leading-none font-black">+</span>
-              <span>Recargar</span>
-            </span>
-          </button>
+          {/* Insignia CTA de Recargar */}
+          <span className="relative z-10 flex items-center gap-1 bg-gradient-to-r from-emerald-400 via-green-400 to-lime-300 group-hover:from-emerald-300 group-hover:to-lime-200 text-slate-950 font-black text-[11px] sm:text-xs uppercase tracking-wide px-3 py-1 rounded-full shadow-[0_0_10px_rgba(52,211,153,0.7)] border border-emerald-100/80 group-hover:scale-105 transition-transform whitespace-nowrap">
+            <span className="text-sm leading-none font-black">+</span>
+            <span>Recargar</span>
+          </span>
+        </button>
 
-          {/* Botón directo de Administrador para Guardian (Visible en pantallas medianas hacia arriba) */}
+        {/* 4. Controles de Acceso (Admin, Ranking y Menú 3 Puntos - Siempre visibles arriba a la derecha) */}
+        <div className="order-3 sm:order-4 flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Botón directo de Administrador para Guardian (Compacto en móvil, completo en PC) */}
           {isGuardian && (
             <button
               onClick={handleOpenAdmin}
               title="Panel de Administrador (Guardian)"
-              className="hidden sm:flex items-center gap-1 bg-gradient-to-r from-yellow-500/25 to-amber-500/25 hover:from-yellow-500/40 hover:to-amber-500/40 text-yellow-300 border border-yellow-400/60 rounded-full py-0.5 px-2 text-xs font-black transition shadow-sm active:scale-95"
+              className="flex items-center gap-1 bg-gradient-to-r from-yellow-500/25 to-amber-500/25 hover:from-yellow-500/40 hover:to-amber-500/40 text-yellow-300 border border-yellow-400/60 rounded-full py-1 px-2 text-[11px] sm:text-xs font-black transition shadow-sm active:scale-95"
             >
               <span>🛡️</span>
-              <span>Admin</span>
+              <span className="hidden sm:inline">Admin</span>
             </button>
           )}
 
