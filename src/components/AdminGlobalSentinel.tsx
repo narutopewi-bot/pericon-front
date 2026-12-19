@@ -3,14 +3,17 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { useSignalRContext } from "@/lib/signalrcontext";
-import { showNativeNotification, triggerNativeHaptic, isApkEnvironment } from "@/lib/nativeBridge";
+import { showNativeNotification, triggerNativeHaptic, isApkEnvironment, syncNativeFcmToken } from "@/lib/nativeBridge";
 
 interface AdminAlertPayload {
   id?: number;
-  type: "RECHARGE" | "WITHDRAWAL";
+  type: "RECHARGE" | "WITHDRAWAL" | "FEEDBACK";
   username?: string;
   amountBs?: number;
   coins?: number;
+  rating?: number;
+  category?: string;
+  message?: string;
   status?: string;
   isAutoApproved?: boolean;
   timestamp?: string;
@@ -64,6 +67,20 @@ export default function AdminGlobalSentinel() {
   const lastPendingWithdrawalsRef = useRef<number>(-1);
   const lastLatestRechargeIdRef = useRef<number>(-1);
   const lastLatestWithdrawalIdRef = useRef<number>(-1);
+  const lastLatestFeedbackIdRef = useRef<number>(-1);
+
+  // Sincronizar token FCM nativo en APK para notificaciones con pantalla bloqueada
+  useEffect(() => {
+    if (!isApkEnvironment()) return;
+    const isAdm = Boolean(getActiveAdminToken());
+    try {
+      const stored = localStorage.getItem("pericon_user");
+      const u = stored ? JSON.parse(stored) : null;
+      syncNativeFcmToken(Number(u?.id || 0), String(u?.username || (isAdm ? "Admin" : "")), isAdm || Boolean(u?.isAdmin));
+    } catch {
+      if (isAdm) syncNativeFcmToken(0, "Admin", true);
+    }
+  }, [pathname]);
 
   // Si estamos dentro de /admin, la propia página /admin maneja sus alertas y recarga de tablas
   const isInsideAdminPage = pathname?.startsWith("/admin");
@@ -93,6 +110,13 @@ export default function AdminGlobalSentinel() {
           `Jugador ${alert.username || "Usuario"} solicita retiro de ${
             alert.amountBs ? Number(alert.amountBs).toFixed(2) : "0.00"
           } Bs. (${alert.coins || 0} Monedas)`,
+          "/admin"
+        );
+      } else if (alert.type === "FEEDBACK") {
+        const stars = alert.rating ? `${alert.rating}★` : "";
+        showNativeNotification(
+          `💬 ¡Nuevo Comentario ${stars} (${alert.category || "General"})!`,
+          `${alert.username || "Jugador"}: ${alert.message || "Dejó un comentario nuevo."}`,
           "/admin"
         );
       } else {
@@ -145,11 +169,13 @@ export default function AdminGlobalSentinel() {
         const curWith = Number(data.pendingWithdrawals || 0);
         const latestRechId = Number(data.latestRechargeId || 0);
         const latestWithId = Number(data.latestWithdrawalId || 0);
+        const latestFbId = Number(data.latestFeedbackId || 0);
 
         // Inicialización en primer sondeo
         if (lastLatestRechargeIdRef.current === -1 && lastLatestWithdrawalIdRef.current === -1) {
           lastLatestRechargeIdRef.current = latestRechId;
           lastLatestWithdrawalIdRef.current = latestWithId;
+          lastLatestFeedbackIdRef.current = latestFbId;
           lastPendingRechargesRef.current = curRech;
           lastPendingWithdrawalsRef.current = curWith;
           return;
@@ -201,8 +227,21 @@ export default function AdminGlobalSentinel() {
           );
         }
 
+        // Nuevo comentario / feedback detectado
+        if (latestFbId > 0 && latestFbId > lastLatestFeedbackIdRef.current) {
+          playSentinelChime();
+          triggerNativeHaptic("heavy");
+          const stars = data.latestFeedbackRating ? `${data.latestFeedbackRating}★` : "";
+          showNativeNotification(
+            `💬 ¡Nuevo Comentario ${stars} (${data.latestFeedbackCategory || "General"})!`,
+            `${data.latestFeedbackUser || "Jugador"}: ${data.latestFeedbackMessage || "Dejó un nuevo comentario."}`,
+            "/admin"
+          );
+        }
+
         lastLatestRechargeIdRef.current = latestRechId;
         lastLatestWithdrawalIdRef.current = latestWithId;
+        lastLatestFeedbackIdRef.current = latestFbId;
         lastPendingRechargesRef.current = curRech;
         lastPendingWithdrawalsRef.current = curWith;
       } catch {
