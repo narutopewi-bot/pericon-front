@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Trophy, Lock, Users, Swords, Crown, Sparkles, X, Check, RefreshCw, AlertCircle, Play, Eye } from 'lucide-react';
+import { Trophy, Lock, Users, Swords, Crown, Sparkles, X, Check, RefreshCw, AlertCircle, Play, Eye, Coins } from 'lucide-react';
 
 interface TournamentBracketModalProps {
   isOpen: boolean;
@@ -27,10 +27,10 @@ export default function TournamentBracketModal({
 
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "https://pericon-api-production.up.railway.app";
 
-  const fetchTournament = async () => {
+  const fetchTournament = async (clearMessages = false) => {
     try {
       setLoading(true);
-      setErrorMsg('');
+      if (clearMessages) setErrorMsg('');
       const res = await fetch(`${apiUrl}/api/tournaments/active`);
       if (res.ok) {
         const data = await res.json();
@@ -45,8 +45,8 @@ export default function TournamentBracketModal({
 
   useEffect(() => {
     if (isOpen) {
-      fetchTournament();
-      const interval = setInterval(fetchTournament, 3500);
+      fetchTournament(true);
+      const interval = setInterval(() => fetchTournament(false), 3500);
       return () => clearInterval(interval);
     }
   }, [isOpen]);
@@ -58,6 +58,25 @@ export default function TournamentBracketModal({
   const matches = tournamentData?.matches || [];
 
   const isUserJoined = participants.some((p: any) => p.userId === currentUser?.id);
+  const hasAdminToken = typeof window !== 'undefined' && !!(sessionStorage.getItem('guardian_admin_token') || localStorage.getItem('guardian_admin_token'));
+  const isAdminUser = Boolean(
+    currentUser?.isAdmin === true ||
+    (currentUser?.username && String(currentUser.username).toLowerCase() === 'admin') ||
+    hasAdminToken
+  );
+
+  const isUserAssignedToMatch = (match: any) => {
+    if (!match || !currentUser) return false;
+    const matchById = Boolean(currentUser.id && (match.playerOneId === currentUser.id || match.playerTwoId === currentUser.id));
+    const userLower = String(currentUser.username || '').toLowerCase();
+    const matchByName = Boolean(
+      userLower && (
+        String(match.playerOneUsername || '').toLowerCase() === userLower ||
+        String(match.playerTwoUsername || '').toLowerCase() === userLower
+      )
+    );
+    return matchById || matchByName;
+  };
 
   // Buscar si el usuario actual tiene una partida en curso en este momento
   const activeUserMatch = matches.find((m: any) =>
@@ -181,26 +200,26 @@ export default function TournamentBracketModal({
   const fMatch = matches.find((m: any) => m.round === 'Final');
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-2 sm:p-4 bg-black/90 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="relative w-full max-w-5xl max-h-[95dvh] overflow-y-auto rounded-3xl border-2 border-amber-500/60 bg-[#0d1117] p-4 sm:p-6 text-white shadow-[0_0_50px_rgba(245,158,11,0.25)]">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-2 sm:p-4 bg-black/90 backdrop-blur-md animate-in fade-in duration-200 overflow-x-hidden">
+      <div className="relative w-full max-w-5xl max-h-[95dvh] overflow-y-auto overflow-x-hidden rounded-3xl border-2 border-amber-500/60 bg-[#0d1117] p-3.5 sm:p-6 text-white shadow-[0_0_50px_rgba(245,158,11,0.25)]">
         
         {/* Encabezado del Torneo */}
-        <div className="flex items-center justify-between border-b border-amber-500/20 pb-3 mb-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-yellow-600 text-slate-950 font-black shadow-[0_0_20px_rgba(245,158,11,0.4)]">
-              <Trophy className="h-6 w-6 sm:h-7 sm:w-7" />
+        <div className="flex flex-wrap items-start justify-between gap-2 border-b border-amber-500/20 pb-3 mb-4">
+          <div className="flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1">
+            <div className="flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-yellow-600 text-slate-950 font-black shadow-[0_0_20px_rgba(245,158,11,0.4)]">
+              <Trophy className="h-5 w-5 sm:h-7 sm:w-7" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base sm:text-xl font-black text-amber-300 uppercase tracking-wide">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <h2 className="text-sm sm:text-xl font-black text-amber-300 uppercase tracking-wide break-words leading-tight">
                   {t?.name || "Torneo Piloto Casona"}
                 </h2>
                 {t?.isPrivate && (
-                  <span className="flex items-center gap-1 bg-amber-500/20 text-amber-300 text-[10px] font-bold px-2 py-0.5 rounded-full border border-amber-500/40">
+                  <span className="flex items-center gap-1 bg-amber-500/20 text-amber-300 text-[10px] font-bold px-2 py-0.5 rounded-full border border-amber-500/40 whitespace-nowrap">
                     <Lock size={10} /> Privado
                   </span>
                 )}
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase border ${
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase border whitespace-nowrap ${
                   t?.status === 'Finalizado'
                     ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
                     : t?.status === 'Inscripciones'
@@ -210,25 +229,31 @@ export default function TournamentBracketModal({
                   Fase: {t?.status || 'Inscripciones'}
                 </span>
               </div>
-              <p className="text-xs text-amber-200/60 font-medium">
-                Llave de Eliminación Directa ({isFourPlayer ? "4 Jugadores" : "8 Jugadores"}) • Pozo: 🪙 {t?.totalPot || (isFourPlayer ? 200 : 400)} monedas
+              <p className="text-[11px] sm:text-xs text-amber-200/60 font-medium mt-0.5 flex flex-wrap items-center gap-1">
+                <span>Llave de Eliminación Directa ({isFourPlayer ? "4 Jugadores" : "8 Jugadores"}) • Pozo:</span>
+                <span className="inline-flex items-center gap-1 text-amber-300 font-bold">
+                  <Coins className="h-3.5 w-3.5 text-amber-400" /> {t?.totalPot || (isFourPlayer ? 200 : 400)} monedas
+                </span>
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={handleResetPilot}
-              disabled={resetting}
-              className="rounded-xl border border-amber-500/30 bg-amber-950/40 px-2.5 py-1.5 text-[11px] font-bold text-amber-300/80 hover:border-red-500/50 hover:bg-red-950/40 hover:text-red-300 transition flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
-              title="Reiniciar torneo piloto para pruebas"
-            >
-              <RefreshCw size={12} className={resetting ? 'animate-spin' : ''} />
-              <span className="hidden sm:inline">{resetting ? 'Reiniciando...' : 'Reiniciar Piloto'}</span>
-            </button>
+          <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+            {isAdminUser && (
+              <button
+                onClick={handleResetPilot}
+                disabled={resetting}
+                className="rounded-xl border border-amber-500/30 bg-amber-950/40 px-2.5 py-1.5 text-[11px] font-bold text-amber-300/80 hover:border-red-500/50 hover:bg-red-950/40 hover:text-red-300 transition flex items-center gap-1.5 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                title="Reiniciar torneo piloto (reembolsa monedas)"
+              >
+                <RefreshCw size={12} className={resetting ? 'animate-spin' : ''} />
+                <span className="hidden sm:inline">{resetting ? 'Reiniciando...' : 'Reiniciar Piloto'}</span>
+              </button>
+            )}
             <button
               onClick={onClose}
-              className="rounded-xl p-2 text-amber-200/60 hover:bg-amber-500/10 hover:text-white transition cursor-pointer"
+              aria-label="Cerrar modal de torneo"
+              className="rounded-xl p-2 text-amber-200/70 hover:bg-amber-500/10 hover:text-white transition cursor-pointer shrink-0"
             >
               <X size={22} />
             </button>
@@ -267,19 +292,23 @@ export default function TournamentBracketModal({
           </div>
         )}
 
-        {/* 2. BANNER: Botón para Inicializar Torneo cuando hay 4 jugadores */}
-        {t?.status === 'Inscripciones' && participants.length >= (t?.maxParticipants || 4) && (
+        {/* 2. BANNER ADMIN: Botón para Inicializar Torneo con 2+ jugadores */}
+        {isAdminUser && t?.status === 'Inscripciones' && participants.length >= 2 && (
           <div className="mb-4 rounded-2xl border-2 border-emerald-400 bg-emerald-950/60 p-4 shadow-[0_0_25px_rgba(16,185,129,0.3)] flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500 text-white font-black text-lg">
-                👥
+                <Users size={20} />
               </div>
               <div className="text-left">
                 <span className="text-xs font-black uppercase text-emerald-300 block">
-                  ¡CUPO COMPLETO ({participants.length}/{t?.maxParticipants || 4} JUGADORES LISTOS)!
+                  {participants.length >= (t?.maxParticipants || 4)
+                    ? `CUPO COMPLETO (${participants.length}/${t?.maxParticipants || 4} JUGADORES LISTOS)`
+                    : `${participants.length} JUGADORES INSCRITOS (MODO ADMIN)`}
                 </span>
                 <span className="text-xs text-white/80">
-                  Presiona el botón para generar los emparejamientos y arrancar las partidas al momento.
+                  {participants.length >= 4
+                    ? 'Presiona el botón para generar los emparejamientos y arrancar las partidas.'
+                    : 'Puedes iniciar ya mismo (2 jugadores: Gran Final directa; 4 jugadores: Semifinales).'}
                 </span>
               </div>
             </div>
@@ -290,7 +319,7 @@ export default function TournamentBracketModal({
               className="w-full sm:w-auto shrink-0 bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-400 hover:to-green-500 active:scale-95 text-white font-black text-xs sm:text-sm px-6 py-2.5 rounded-xl transition shadow-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <Play size={16} fill="currentColor" />
-              <span>{starting ? 'Iniciando...' : '🚀 INICIAR TORNEO AHORA'}</span>
+              <span>{starting ? 'Iniciando...' : 'INICIAR TORNEO AHORA'}</span>
             </button>
           </div>
         )}
@@ -301,7 +330,11 @@ export default function TournamentBracketModal({
             <div className="flex items-center gap-2.5 text-xs sm:text-sm text-amber-200">
               <Lock className="text-amber-400 shrink-0" size={18} />
               <span>
-                <strong>Torneo de prueba privado:</strong> Requiere contraseña para inscribirse (Entrada: 🪙 {t?.buyInCoins} monedas).
+                <strong>Torneo de prueba privado:</strong> Requiere contraseña para inscribirse (Entrada:{' '}
+                <span className="inline-flex items-center gap-1 font-bold text-amber-300">
+                  <Coins className="h-3.5 w-3.5 text-amber-400" /> {t?.buyInCoins} monedas
+                </span>
+                ).
               </span>
             </div>
 
@@ -350,11 +383,12 @@ export default function TournamentBracketModal({
             <div className="min-w-[620px] max-w-4xl mx-auto grid grid-cols-3 gap-6 items-center">
 
               {/* COLUMNA 1: SEMIFINALES (4 Casillas en 2 Cruces) */}
-              <div className="flex flex-col justify-around h-[420px]">
-                <div className="text-[11px] font-black uppercase tracking-wider text-amber-400 text-center mb-1">
+              <div className="flex flex-col h-[420px]">
+                <div className="text-[11px] font-black uppercase tracking-wider text-amber-400 text-center mb-1 pt-1">
                   Semifinales (1 vs 1)
                 </div>
 
+                <div className="flex flex-col justify-around flex-1">
                 {[0, 1].map((sIdx) => {
                   const match = sMatches.find((m: any) => m.matchIndex === sIdx);
                   const p1 = match?.playerOneUsername || participants[sIdx * 2]?.username || `Jugador ${sIdx * 2 + 1}`;
@@ -409,13 +443,13 @@ export default function TournamentBracketModal({
                             {match.status === 'Finalizado' ? '✅ Finalizada' : (match.status === 'EnJuego' ? '🔴 En Juego' : '⏳ Pendiente')}
                           </span>
 
-                          {match.status === 'EnJuego' && (
+                          {match.status === 'EnJuego' && isUserInMatch && (
                             <button
                               onClick={() => handleEnterMatch(match)}
                               className="text-[10px] font-black text-amber-300 hover:text-white bg-amber-500/30 hover:bg-amber-500/50 px-2 py-0.5 rounded transition flex items-center gap-1 cursor-pointer"
                             >
                               <Play size={9} fill="currentColor" />
-                              <span>{isUserInMatch ? 'Jugar' : 'Entrar'}</span>
+                              <span>Jugar</span>
                             </button>
                           )}
                         </div>
@@ -426,11 +460,12 @@ export default function TournamentBracketModal({
                     </div>
                   );
                 })}
+                </div>
               </div>
 
               {/* COLUMNA 2: GRAN FINAL (2 Finalistas) */}
-              <div className="flex flex-col justify-center h-[420px] pl-2">
-                <div className="text-[11px] font-black uppercase tracking-wider text-amber-400 text-center mb-2">
+              <div className="flex flex-col h-[420px] pl-2">
+                <div className="text-[11px] font-black uppercase tracking-wider text-amber-400 text-center mb-1 pt-1">
                   Gran Final
                 </div>
 
@@ -476,7 +511,7 @@ export default function TournamentBracketModal({
                         {fMatch.status === 'Finalizado' ? '🏆 Finalizado' : (fMatch.status === 'EnJuego' ? '🔴 En Juego' : '⏳ Esperando')}
                       </span>
 
-                      {fMatch.status === 'EnJuego' && (
+                      {fMatch.status === 'EnJuego' && isUserAssignedToMatch(fMatch) && (
                         <button
                           onClick={() => handleEnterMatch(fMatch)}
                           className="text-[10px] font-black text-amber-300 hover:text-white bg-amber-500/30 hover:bg-amber-500/50 px-2.5 py-0.5 rounded transition flex items-center gap-1 cursor-pointer"
@@ -513,8 +548,10 @@ export default function TournamentBracketModal({
                     {t?.winnerUsername || fMatch?.winnerUsername || "En Disputa"}
                   </span>
 
-                  <span className="mt-1 text-[10px] font-semibold text-amber-200/60">
-                    Premio: 🪙 {Math.round((t?.totalPot || 200) * 0.9)}
+                  <span className="mt-1 text-[10px] font-semibold text-amber-200/70 inline-flex items-center gap-1">
+                    <span>Premio:</span>
+                    <Coins className="h-3 w-3 text-amber-400" />
+                    <span>{Math.round((t?.totalPot || 200) * 0.9)}</span>
                   </span>
                 </div>
               </div>
@@ -680,8 +717,10 @@ export default function TournamentBracketModal({
                     {t?.winnerUsername || "En Disputa"}
                   </span>
 
-                  <span className="mt-1 text-[10px] font-semibold text-amber-200/60">
-                    Premio: 🪙 {Math.round((t?.totalPot || 400) * 0.9)}
+                  <span className="mt-1 text-[10px] font-semibold text-amber-200/70 inline-flex items-center gap-1">
+                    <span>Premio:</span>
+                    <Coins className="h-3 w-3 text-amber-400" />
+                    <span>{Math.round((t?.totalPot || 400) * 0.9)}</span>
                   </span>
                 </div>
               </div>
@@ -698,7 +737,7 @@ export default function TournamentBracketModal({
           </div>
 
           <button
-            onClick={fetchTournament}
+            onClick={() => fetchTournament(true)}
             disabled={loading}
             className="flex items-center gap-1.5 text-amber-400 hover:text-amber-300 font-bold transition cursor-pointer"
           >
