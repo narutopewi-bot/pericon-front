@@ -18,6 +18,7 @@ export default function TournamentBracketModal({
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [tournamentData, setTournamentData] = useState<any>(null);
+  const [selectedTournamentId, setSelectedTournamentId] = useState<number | null>(null);
   const [passwordInput, setPasswordInput] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
@@ -28,14 +29,19 @@ export default function TournamentBracketModal({
 
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "https://pericon-api-production.up.railway.app";
 
-  const fetchTournament = async (clearMessages = false) => {
+  const fetchTournament = async (clearMessages = false, targetId?: number | null) => {
     try {
       setLoading(true);
       if (clearMessages) setErrorMsg('');
-      const res = await fetch(`${apiUrl}/api/tournaments/active`);
+      const effectiveId = targetId !== undefined ? targetId : selectedTournamentId;
+      const qs = effectiveId ? `?tournamentId=${effectiveId}` : '';
+      const res = await fetch(`${apiUrl}/api/tournaments/active${qs}`);
       if (res.ok) {
         const data = await res.json();
         setTournamentData(data);
+        if (!effectiveId && data?.tournament?.id) {
+          setSelectedTournamentId(data.tournament.id);
+        }
       }
     } catch (e) {
       console.error("Error al cargar torneo:", e);
@@ -46,15 +52,16 @@ export default function TournamentBracketModal({
 
   useEffect(() => {
     if (isOpen) {
-      fetchTournament(true);
-      const interval = setInterval(() => fetchTournament(false), 3500);
+      fetchTournament(true, selectedTournamentId);
+      const interval = setInterval(() => fetchTournament(false, selectedTournamentId), 3500);
       return () => clearInterval(interval);
     }
-  }, [isOpen]);
+  }, [isOpen, selectedTournamentId]);
 
   if (!isOpen) return null;
 
   const t = tournamentData?.tournament;
+  const tournamentRooms: any[] = tournamentData?.tournaments || [];
   const participants = tournamentData?.participants || [];
   const matches = tournamentData?.matches || [];
 
@@ -171,7 +178,8 @@ export default function TournamentBracketModal({
         setErrorMsg(data.message || 'Error al reiniciar el torneo.');
       } else {
         setSuccessMsg(data.message || 'Torneo piloto reiniciado correctamente.');
-        fetchTournament();
+        setSelectedTournamentId(data.tournamentId || null);
+        fetchTournament(false, data.tournamentId || null);
       }
     } catch (e) {
       setErrorMsg('Error de red al reiniciar torneo.');
@@ -332,6 +340,40 @@ export default function TournamentBracketModal({
               <Play size={16} fill="currentColor" />
               <span>ENTRAR A MI PARTIDA</span>
             </button>
+          </div>
+        )}
+
+        {/* Selector de múltiples salas 8:00 PM cuando una se llena */}
+        {tournamentRooms.length > 1 && (
+          <div className="mb-3 flex items-center gap-2 overflow-x-auto pb-1">
+            {tournamentRooms.map((room: any, idx: number) => {
+              const isSelected = room.id === t?.id;
+              return (
+                <button
+                  key={room.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedTournamentId(room.id);
+                    fetchTournament(true, room.id);
+                  }}
+                  className={`shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer flex items-center gap-1.5 ${
+                    isSelected
+                      ? 'bg-amber-500 text-slate-950 border-amber-300 shadow'
+                      : room.isFull
+                      ? 'bg-emerald-950/40 text-emerald-300 border-emerald-500/40 hover:bg-emerald-900/50'
+                      : 'bg-slate-900/80 text-amber-200/80 border-amber-500/30 hover:border-amber-400'
+                  }`}
+                >
+                  <span>Sala {idx + 1}</span>
+                  <span className="font-mono text-[10px]">
+                    ({room.currentParticipants}/{room.maxParticipants})
+                  </span>
+                  <span className="text-[9px] uppercase">
+                    {room.status !== 'Inscripciones' ? room.status : (room.isFull ? 'Llena' : 'Abierta')}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         )}
 
