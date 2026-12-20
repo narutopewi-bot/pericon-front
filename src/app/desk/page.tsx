@@ -222,6 +222,8 @@ export default function Desk() {
   const [moneyTutorialOpen, setMoneyTutorialOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [tournamentOpen, setTournamentOpen] = useState(false);
+  const [tournamentInitialId, setTournamentInitialId] = useState<number | null>(null);
+  const [tournamentInitialFocus, setTournamentInitialFocus] = useState<'final' | 'champion' | null>(null);
   const [referralOpen, setReferralOpen] = useState(false);
   const [dailyStreakOpen, setDailyStreakOpen] = useState(false);
 
@@ -229,6 +231,12 @@ export default function Desk() {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       if (params.get("tournament") === "active" || params.get("tournament") === "1") {
+        const rawId = Number(params.get("tournamentId"));
+        if (Number.isFinite(rawId) && rawId > 0) setTournamentInitialId(rawId);
+        const focus = params.get("focus");
+        if (focus === "final" || focus === "champion") {
+          setTournamentInitialFocus(focus);
+        }
         setTournamentOpen(true);
       }
       const promo = params.get("promo") || params.get("codigo");
@@ -895,7 +903,12 @@ export default function Desk() {
       {/* Modal de Torneo Piloto con Llaves Orthogonales */}
       <TournamentBracketModal
         isOpen={tournamentOpen}
-        onClose={() => setTournamentOpen(false)}
+        onClose={() => {
+          setTournamentOpen(false);
+          setTournamentInitialFocus(null);
+        }}
+        initialTournamentId={tournamentInitialId}
+        initialFocus={tournamentInitialFocus}
         currentUser={{
           id: dataplayer.id && !isNaN(Number(dataplayer.id)) ? Number(dataplayer.id) : 1,
           username: dataplayer.name || "Jugador",

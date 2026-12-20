@@ -1,33 +1,58 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { Trophy, Lock, Users, Swords, Crown, Sparkles, X, Check, RefreshCw, AlertCircle, Play, Eye, Coins } from 'lucide-react';
+import { Trophy, Lock, Users, Swords, Crown, Sparkles, X, Check, RefreshCw, AlertCircle, Play, Eye, Coins, Share2 } from 'lucide-react';
 
 interface TournamentBracketModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentUser?: any;
+  initialTournamentId?: number | null;
+  initialFocus?: 'final' | 'champion' | null;
 }
 
 export default function TournamentBracketModal({
   isOpen,
   onClose,
   currentUser,
+  initialTournamentId = null,
+  initialFocus = null,
 }: TournamentBracketModalProps) {
   const router = useRouter();
+  const bracketScrollRef = useRef<HTMLDivElement | null>(null);
+  const finalColRef = useRef<HTMLDivElement | null>(null);
+  const championColRef = useRef<HTMLDivElement | null>(null);
   const [loading, setLoading] = useState(false);
   const [tournamentData, setTournamentData] = useState<any>(null);
-  const [selectedTournamentId, setSelectedTournamentId] = useState<number | null>(null);
+  const [selectedTournamentId, setSelectedTournamentId] = useState<number | null>(initialTournamentId);
   const [passwordInput, setPasswordInput] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [shareCopied, setShareCopied] = useState(false);
   const [joining, setJoining] = useState(false);
   const [starting, setStarting] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [fillingBots, setFillingBots] = useState(false);
 
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "https://pericon-api-production.up.railway.app";
+
+  useEffect(() => {
+    if (isOpen && initialTournamentId && initialTournamentId > 0) {
+      setSelectedTournamentId(initialTournamentId);
+    }
+  }, [isOpen, initialTournamentId]);
+
+  useEffect(() => {
+    if (!isOpen || !initialFocus || !tournamentData) return;
+    const timer = setTimeout(() => {
+      const target = initialFocus === 'champion' ? championColRef.current : finalColRef.current;
+      if (target && bracketScrollRef.current) {
+        target.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      }
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [isOpen, initialFocus, tournamentData]);
 
   const fetchTournament = async (clearMessages = false, targetId?: number | null) => {
     try {
@@ -483,7 +508,91 @@ export default function TournamentBracketModal({
         )}
 
         {/* DIAGRAMA DE LLAVES DEL TORNEO */}
-        <div className="relative overflow-x-auto py-4">
+        {(() => {
+          const isCurrentUserChampion = Boolean(
+            t?.status === 'Finalizado' &&
+            currentUser &&
+            (
+              (t?.winnerUserId && Number(t.winnerUserId) === Number(currentUser.id)) ||
+              (t?.winnerUsername && currentUser.username && String(t.winnerUsername).toLowerCase() === String(currentUser.username).toLowerCase())
+            )
+          );
+          const championPrize = Math.max(0, (t?.totalPot || 200) - (t?.houseCommission || Math.round((t?.totalPot || 200) * 0.1)));
+          const handleShareChampion = async () => {
+            const txt = `🏆 ¡GANÉ EL TORNEO "${t?.name || 'Torneo Casona'}" EN EL PERICÓN! 👑\n\nMe llevé la copa y ${championPrize} monedas de premio.\n\n¡Desafíame en https://pericon.lat !`;
+            try {
+              if (typeof navigator !== 'undefined' && navigator.share) {
+                await navigator.share({ title: '¡Campeón del Torneo!', text: txt, url: 'https://pericon.lat' });
+                return;
+              }
+            } catch {}
+            try {
+              if (navigator.clipboard) {
+                await navigator.clipboard.writeText(txt);
+                setShareCopied(true);
+                setTimeout(() => setShareCopied(false), 2500);
+              }
+            } catch {}
+          };
+
+          if (isCurrentUserChampion) {
+            return (
+              <div className="mb-3 rounded-2xl border-2 border-yellow-400 bg-gradient-to-r from-yellow-950/70 via-amber-900/50 to-yellow-950/70 p-3.5 flex flex-wrap items-center justify-between gap-2 shadow-[0_0_25px_rgba(250,204,21,0.3)]">
+                <div className="flex items-center gap-2.5 text-left">
+                  <Crown className="h-6 w-6 text-yellow-300 shrink-0" />
+                  <div>
+                    <p className="text-xs sm:text-sm font-black text-yellow-200 uppercase">
+                      ¡Felicitaciones, eres el Campeón del Torneo!
+                    </p>
+                    <p className="text-[11px] text-amber-100/90">
+                      Ganaste <strong>{championPrize} monedas</strong> de premio en <strong>{t?.name || 'el torneo'}</strong>.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={handleShareChampion}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-pink-600 to-indigo-600 hover:from-pink-500 hover:to-indigo-500 px-3.5 py-2 text-xs font-black text-white shadow cursor-pointer"
+                >
+                  {shareCopied ? <Check size={14} /> : <Share2 size={14} />}
+                  <span>{shareCopied ? '¡Copiado!' : 'Compartir Victoria'}</span>
+                </button>
+              </div>
+            );
+          }
+
+          if (initialFocus === 'final' && fMatch && isUserAssignedToMatch(fMatch) && fMatch.status !== 'Finalizado') {
+            return (
+              <div className="mb-3 rounded-2xl border-2 border-emerald-400/80 bg-emerald-950/50 p-3.5 flex flex-wrap items-center justify-between gap-2 shadow-[0_0_20px_rgba(16,185,129,0.25)]">
+                <div className="flex items-center gap-2.5 text-left">
+                  <Trophy className="h-5 w-5 text-emerald-300 shrink-0" />
+                  <div>
+                    <p className="text-xs sm:text-sm font-black text-emerald-200 uppercase">
+                      ¡Felicitaciones! Ganaste la semifinal y estás en la Gran Final
+                    </p>
+                    <p className="text-[11px] text-emerald-100/80">
+                      {fMatch.status === 'EnJuego'
+                        ? 'Tu rival ya está definido. ¡Presiona "Jugar Final" cuando estés listo!'
+                        : 'Esperando a que finalice la otra semifinal para conocer a tu rival.'}
+                    </p>
+                  </div>
+                </div>
+                {fMatch.status === 'EnJuego' && (
+                  <button
+                    onClick={() => handleEnterMatch(fMatch)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 px-4 py-2 text-xs font-black text-slate-950 shadow cursor-pointer"
+                  >
+                    <Play size={13} fill="currentColor" />
+                    <span>Jugar Gran Final</span>
+                  </button>
+                )}
+              </div>
+            );
+          }
+
+          return null;
+        })()}
+
+        <div ref={bracketScrollRef} className="relative overflow-x-auto py-4">
           {isFourPlayer ? (
             /* LLAVE DE 4 JUGADORES (SEMIFINALES -> GRAN FINAL -> TROFEO) */
             <div className="min-w-[620px] max-w-4xl mx-auto grid grid-cols-3 gap-6 items-center">
@@ -570,7 +679,12 @@ export default function TournamentBracketModal({
               </div>
 
               {/* COLUMNA 2: GRAN FINAL (2 Finalistas) */}
-              <div className="flex flex-col h-[420px] pl-2">
+              <div
+                ref={finalColRef}
+                className={`flex flex-col h-[420px] pl-2 rounded-2xl transition-all ${
+                  initialFocus === 'final' ? 'ring-2 ring-amber-400/80 bg-amber-500/5 pr-2' : ''
+                }`}
+              >
                 <div className="text-[11px] font-black uppercase tracking-wider text-amber-400 text-center mb-1 pt-1">
                   Gran Final
                 </div>
@@ -635,7 +749,12 @@ export default function TournamentBracketModal({
               </div>
 
               {/* COLUMNA 3: TROFEO DE CAMPEÓN */}
-              <div className="flex flex-col items-center justify-center h-[420px]">
+              <div
+                ref={championColRef}
+                className={`flex flex-col items-center justify-center h-[420px] rounded-2xl transition-all ${
+                  initialFocus === 'champion' ? 'ring-2 ring-yellow-300 bg-yellow-500/10' : ''
+                }`}
+              >
                 <div className="relative flex flex-col items-center justify-center w-full max-w-[180px] p-5 rounded-2xl border-2 border-amber-400/80 bg-gradient-to-b from-[#241a0d] to-[#120c06] shadow-[0_0_35px_rgba(245,158,11,0.3)] animate-pulse">
                   
                   {/* Corona y Trofeo */}

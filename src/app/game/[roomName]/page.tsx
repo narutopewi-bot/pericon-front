@@ -360,6 +360,15 @@ export default function Duel1vs1() {
     loserAvatar?: string;
     loserStones: number;
     stakeCoins: number;
+    isTournament?: boolean;
+    isTournamentFinal?: boolean;
+    tournamentId?: number;
+    tournamentName?: string;
+    tournamentBuyIn?: number;
+    tournamentTotalPot?: number;
+    tournamentCommission?: number;
+    tournamentPrize?: number;
+    finalReady?: boolean;
   }>({
     isOpen: false,
     winnerName: '',
@@ -373,7 +382,25 @@ export default function Duel1vs1() {
   const hasPlayedGameOverVoiceRef = useRef<boolean>(false);
   const hasPaidOutRef = useRef<boolean>(false);
   const isGameOverRef = useRef<boolean>(false);
+  const hasJoinedFriendlyRef = useRef<boolean>(false);
   const [isRematchPending, setIsRematchPending] = useState<boolean>(false);
+
+  const isTournamentRoom = typeof roomName === 'string' && roomName.startsWith('sala-torneo-');
+  const parsedTournamentId = (() => {
+    if (!isTournamentRoom || typeof roomName !== 'string') return 0;
+    const parts = roomName.split('-');
+    const n = parts.length >= 3 ? Number(parts[2]) : 0;
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  })();
+  const isTournamentFinalRoom = isTournamentRoom && typeof roomName === 'string' && roomName.toLowerCase().includes('-final');
+
+  const getTournamentBracketUrl = (tId?: number, focus?: 'final' | 'champion') => {
+    const id = tId && tId > 0 ? tId : parsedTournamentId;
+    const params = new URLSearchParams({ tournament: 'active' });
+    if (id > 0) params.set('tournamentId', String(id));
+    if (focus) params.set('focus', focus);
+    return `/desk?${params.toString()}`;
+  };
 
   const triggerEpicVictorySequence = (payoutData?: any) => {
     hasPaidOutRef.current = true;
@@ -384,11 +411,21 @@ export default function Duel1vs1() {
       sessionStorage.setItem(`pericon_finished_game_${idGame.current}`, "true");
     }
 
+    const resolvedIsTournament = Boolean(payoutData?.isTournament ?? isTournamentRoom);
+    const resolvedIsTournamentFinal = Boolean(payoutData?.isTournamentFinal ?? (resolvedIsTournament && isTournamentFinalRoom));
+
     // 1. Narración y efectos de victoria única por partida
     if (!hasPlayedGameOverVoiceRef.current) {
       hasPlayedGameOverVoiceRef.current = true;
       stopVoiceAudio();
-      playVoiceAudio('victoria_partida', "¡Ganaste la partida, fuiste victorioso!");
+      playVoiceAudio(
+        'victoria_partida',
+        resolvedIsTournamentFinal
+          ? "¡Felicitaciones, ganaste el torneo y eres el campeón!"
+          : resolvedIsTournament
+          ? "¡Felicitaciones! Ganaste la semifinal y pasaste a la Gran Final."
+          : "¡Ganaste la partida, fuiste victorioso!"
+      );
       playSynthSound?.('win');
       vibrateDevice('winMatch');
     }
@@ -421,8 +458,17 @@ export default function Duel1vs1() {
         loserAvatar: oponent.avatar || '/avatar.png',
         loserStones: oppStones,
         stakeCoins: coinsBet,
+        isTournament: resolvedIsTournament,
+        isTournamentFinal: resolvedIsTournamentFinal,
+        tournamentId: payoutData?.tournamentId || parsedTournamentId || undefined,
+        tournamentName: payoutData?.tournamentName || undefined,
+        tournamentBuyIn: payoutData?.tournamentBuyIn || 0,
+        tournamentTotalPot: payoutData?.tournamentTotalPot || 0,
+        tournamentCommission: payoutData?.tournamentCommission || 0,
+        tournamentPrize: payoutData?.tournamentPrize || payoutData?.winnerPrize || 0,
+        finalReady: Boolean(payoutData?.finalReady),
       });
-    }, 2600);
+    }, 2200);
   };
 
   // Estado del Cuadro de Derrota Épica con Cartas Originales y Revancha
@@ -437,6 +483,12 @@ export default function Duel1vs1() {
     stakeCoins: number;
     newBalance?: number;
     endReason?: string;
+    isTournament?: boolean;
+    isTournamentFinal?: boolean;
+    tournamentId?: number;
+    tournamentName?: string;
+    tournamentBuyIn?: number;
+    tournamentTotalPot?: number;
   }>({
     isOpen: false,
     winnerName: '',
@@ -497,7 +549,10 @@ export default function Duel1vs1() {
     const oppStones = visiblePoints.opp || pointsopp.current || 9;
     const coinsBet = payoutData?.bet || datos.current.coins || 10;
 
-    // 2. El cuadro estético de derrota con cartas oficiales aparece tras la voz (2.6s)
+    const resolvedIsTournament = Boolean(payoutData?.isTournament ?? isTournamentRoom);
+    const resolvedIsTournamentFinal = Boolean(payoutData?.isTournamentFinal ?? (resolvedIsTournament && isTournamentFinalRoom));
+
+    // 2. El cuadro estético de derrota con cartas oficiales aparece tras la voz (2.2s)
     setTimeout(() => {
       setDefeatModalData({
         isOpen: true,
@@ -510,8 +565,14 @@ export default function Duel1vs1() {
         stakeCoins: coinsBet,
         newBalance: payoutData?.newBalance,
         endReason: payoutData?.message || undefined,
+        isTournament: resolvedIsTournament,
+        isTournamentFinal: resolvedIsTournamentFinal,
+        tournamentId: payoutData?.tournamentId || parsedTournamentId || undefined,
+        tournamentName: payoutData?.tournamentName || undefined,
+        tournamentBuyIn: payoutData?.tournamentBuyIn || 0,
+        tournamentTotalPot: payoutData?.tournamentTotalPot || 0,
       });
-    }, 2600);
+    }, 2200);
   };
 
   const handleClaimRivalTimeout = async () => {
@@ -1219,45 +1280,65 @@ export default function Duel1vs1() {
     };
   }, []);
 
-  // Sincronización de Sala Privada Amistosa 1 vs 1 (Lobby de espera)
+  // Sincronización de Sala Privada Amistosa / Torneo 1 vs 1 (Lobby de espera)
   useEffect(() => {
     if (!connection || !isFriendlyRoom) return;
 
-    const joinFriendly = async () => {
-      const myName = user?.name && user.name !== 'nulo' ? user.name : 'Jugador';
-      const myUserId = user?.id?.toString() || '';
-      const myAvatar = user?.avatarUrl || '';
-      const bet = 10;
-      try {
-        await connection.invoke('JoinRoom1v1', roomName, myName, bet, myUserId, myAvatar);
-      } catch (e) {
-        console.error('Error en JoinRoom1v1:', e);
-      }
+    const handleRoomUpdate = (data: any) => {
+      setFriendlyRoomState(data);
     };
 
-    joinFriendly();
+    const handleRoomFull = (data: any) => {
+      // Blindaje crítico: si la partida ya inició o ya terminó (Victoria/Derrota visible),
+      // JAMÁS mostrar el popup "Sala Llena" ni expulsar al jugador del modal de resultado.
+      if (hasPaidOutRef.current || isGameOverRef.current || (idGame.current && idGame.current > 0)) {
+        console.warn('[RoomFull1v1] Ignorado porque la partida ya está en curso o finalizada.');
+        return;
+      }
 
-    connection.on('RoomUpdate1v1', (data: any) => {
-      setFriendlyRoomState(data);
-    });
-
-    connection.on('RoomFull1v1', (data: any) => {
+      const isTourneyError = Boolean(data?.isTournament || isTournamentRoom);
       Swal.fire({
-        title: 'Sala Llena',
-        text: data?.message || 'La sala 1 vs 1 ya cuenta con 2 jugadores completos.',
+        title: isTourneyError ? 'Mesa de Torneo' : 'Sala Llena',
+        text: data?.message || (isTourneyError
+          ? 'Esta partida del torneo aún no inicia o ya concluyó. Revisa la llave para ver tu siguiente cruce.'
+          : 'La sala 1 vs 1 ya cuenta con 2 jugadores completos.'),
         icon: 'info',
-        confirmButtonText: 'Regresar',
+        confirmButtonText: isTourneyError ? 'Ver Llave del Torneo' : 'Regresar',
         confirmButtonColor: '#f59e0b',
         background: '#1a0e06',
         color: '#fff',
-      }).then(() => router.replace('/desk'));
-    });
+      }).then(() => {
+        if (isTourneyError) {
+          router.replace(getTournamentBracketUrl(data?.tournamentId));
+        } else {
+          router.replace('/desk');
+        }
+      });
+    };
+
+    connection.on('RoomUpdate1v1', handleRoomUpdate);
+    connection.on('RoomFull1v1', handleRoomFull);
+
+    // Invocar JoinRoom1v1 SOLO una vez por sala antes de que inicie/termine la partida.
+    // Evita que al actualizarse `user` (monedas/wins tras ganar) se re-ejecute y dispare
+    // "Esta partida de torneo no está activa todavía o ya finalizó".
+    if (!hasJoinedFriendlyRef.current && !hasPaidOutRef.current && !isGameOverRef.current && !hasConnected.current && (!idGame.current || idGame.current === 0)) {
+      hasJoinedFriendlyRef.current = true;
+      const myName = user?.name && user.name !== 'nulo' ? user.name : 'Jugador';
+      const myUserId = user?.id?.toString() || '';
+      const myAvatar = user?.avatarUrl || '';
+      const bet = isTournamentRoom ? 0 : 10;
+      connection.invoke('JoinRoom1v1', roomName, myName, bet, myUserId, myAvatar).catch((e) => {
+        hasJoinedFriendlyRef.current = false;
+        console.error('Error en JoinRoom1v1:', e);
+      });
+    }
 
     return () => {
-      connection.off('RoomUpdate1v1');
-      connection.off('RoomFull1v1');
+      connection.off('RoomUpdate1v1', handleRoomUpdate);
+      connection.off('RoomFull1v1', handleRoomFull);
     };
-  }, [connection, isFriendlyRoom, roomName, user]);
+  }, [connection, isFriendlyRoom, isTournamentRoom, roomName, user?.id, user?.name]);
 
   useEffect(() => {
     if (!connection) return;
@@ -3072,6 +3153,10 @@ export default function Duel1vs1() {
 
     connection.on('GameAlreadyFinished', (data: any) => {
       console.warn("[GameAlreadyFinished] Partida ya concluida:", data);
+      if (hasPaidOutRef.current || isGameOverRef.current) {
+        console.warn("[GameAlreadyFinished] Ignorado porque ya se mostró el resultado final.");
+        return;
+      }
       hasPaidOutRef.current = true;
       isGameOverRef.current = true;
       isProcessingRef.current = false;
@@ -3083,6 +3168,20 @@ export default function Duel1vs1() {
       }
       if (idGame.current && typeof window !== 'undefined' && window.sessionStorage) {
         sessionStorage.setItem(`pericon_finished_game_${idGame.current}`, "true");
+      }
+      if (isTournamentRoom) {
+        Swal.fire({
+          title: 'Mesa de Torneo Finalizada',
+          text: data?.message || 'Esta partida del torneo ya concluyó. Revisa la llave para ver tu siguiente cruce o el resultado final.',
+          icon: 'info',
+          confirmButtonText: 'Ver Llave del Torneo',
+          confirmButtonColor: '#f59e0b',
+          background: '#180e07',
+          color: '#fef3c7',
+        }).then(() => {
+          router.replace(getTournamentBracketUrl());
+        });
+        return;
       }
       triggerEpicDefeatSequence({
         bet: datos.current.coins,
@@ -3097,12 +3196,12 @@ export default function Duel1vs1() {
         title: "Reclamo No Válido",
         text: data?.message || "Esta partida ya concluyó y no admite más reclamos.",
         icon: "warning",
-        confirmButtonText: "Entendido",
+        confirmButtonText: isTournamentRoom ? "Ver Llave del Torneo" : "Entendido",
         confirmButtonColor: "#f59e0b",
         background: "#180e07",
         color: "#fef3c7",
       }).then(() => {
-        router.replace('/desk');
+        router.replace(isTournamentRoom ? getTournamentBracketUrl() : '/desk');
       });
     });
 
@@ -3143,7 +3242,20 @@ export default function Duel1vs1() {
           newWins: isWinner ? data.winnerWins : data.loserWins,
           newLosses: isWinner ? data.winnerLosses : data.loserLosses,
           level: isWinner ? data.winnerLevel : data.loserLevel,
-          message: isWinner ? data.winnerMessage : data.loserMessage
+          message: isWinner ? data.winnerMessage : data.loserMessage,
+          winnerName: data.winnerUsername,
+          loserName: data.loserUsername,
+          isTournament: data.isTournament,
+          isTournamentFinal: data.isTournamentFinal,
+          tournamentId: data.tournamentId,
+          tournamentName: data.tournamentName,
+          tournamentRound: data.tournamentRound,
+          tournamentBuyIn: data.tournamentBuyIn,
+          tournamentTotalPot: data.tournamentTotalPot,
+          tournamentCommission: data.tournamentCommission,
+          tournamentPrize: data.tournamentPrize,
+          finalReady: data.finalReady,
+          finalRoomName: data.finalRoomName,
         };
       }
 
@@ -3449,6 +3561,14 @@ export default function Duel1vs1() {
         loserStones={victoryModalData.loserStones}
         stakeCoins={victoryModalData.stakeCoins}
         isFriendlyRoom={isFriendlyRoom}
+        isTournament={victoryModalData.isTournament}
+        isTournamentFinal={victoryModalData.isTournamentFinal}
+        tournamentName={victoryModalData.tournamentName}
+        tournamentBuyIn={victoryModalData.tournamentBuyIn}
+        tournamentTotalPot={victoryModalData.tournamentTotalPot}
+        tournamentCommission={victoryModalData.tournamentCommission}
+        tournamentPrize={victoryModalData.tournamentPrize}
+        finalReady={victoryModalData.finalReady}
         isRematchPending={isRematchPending}
         onRequestRevancha={() => {
           setVictoryModalData(prev => ({ ...prev, isOpen: false }));
@@ -3458,8 +3578,9 @@ export default function Duel1vs1() {
           hasPaidOutRef.current = true;
           isGameOverRef.current = true;
           setVictoryModalData(prev => ({ ...prev, isOpen: false }));
-          if (typeof roomName === 'string' && roomName.startsWith('sala-torneo-')) {
-            router.replace("/desk?tournament=active");
+          if (victoryModalData.isTournament || isTournamentRoom) {
+            const focus = victoryModalData.isTournamentFinal ? 'champion' : 'final';
+            router.replace(getTournamentBracketUrl(victoryModalData.tournamentId, focus));
           } else {
             router.replace("/desk");
           }
@@ -3479,6 +3600,11 @@ export default function Duel1vs1() {
         newBalance={defeatModalData.newBalance}
         endReason={defeatModalData.endReason}
         isFriendlyRoom={isFriendlyRoom}
+        isTournament={defeatModalData.isTournament}
+        isTournamentFinal={defeatModalData.isTournamentFinal}
+        tournamentName={defeatModalData.tournamentName}
+        tournamentBuyIn={defeatModalData.tournamentBuyIn}
+        tournamentTotalPot={defeatModalData.tournamentTotalPot}
         isRematchPending={isRematchPending}
         onRequestRevancha={() => {
           setDefeatModalData(prev => ({ ...prev, isOpen: false }));
@@ -3488,8 +3614,9 @@ export default function Duel1vs1() {
           hasPaidOutRef.current = true;
           isGameOverRef.current = true;
           setDefeatModalData(prev => ({ ...prev, isOpen: false }));
-          if (typeof roomName === 'string' && roomName.startsWith('sala-torneo-')) {
-            router.replace("/desk?tournament=active");
+          if (defeatModalData.isTournament || isTournamentRoom) {
+            const focus = defeatModalData.isTournamentFinal ? 'final' : undefined;
+            router.replace(getTournamentBracketUrl(defeatModalData.tournamentId, focus));
           } else {
             router.replace("/desk");
           }
@@ -3623,7 +3750,7 @@ export default function Duel1vs1() {
                   }
                 }
                 if (typeof roomName === 'string' && roomName.startsWith('sala-torneo-')) {
-                  router.push('/desk?tournament=active');
+                  router.push(getTournamentBracketUrl());
                 } else {
                   router.push('/desk');
                 }
