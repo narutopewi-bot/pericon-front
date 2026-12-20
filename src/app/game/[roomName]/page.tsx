@@ -52,6 +52,7 @@ interface Card {
   suit: string;
   number: number;
   image: string;
+  playedBy?: 'player' | 'opp';
 }
 
 interface Oponent {
@@ -197,11 +198,16 @@ export default function Duel1vs1() {
 
   // Cards
   const [tableCards, setTableCards] = React.useState<Card[]>([])
+  const tableCardsRef = useRef<Card[]>([])
   const [playerCards, setPlayerCards] = React.useState<Card[]>([])
   const playerCardsRef = useRef<Card[]>([])
   const lastProcessedCardRef = useRef<string>("")
   const lastHandCardsRef = useRef<string>("")
   const oponentCards = React.useRef<number>(3)
+
+  useEffect(() => {
+    tableCardsRef.current = tableCards;
+  }, [tableCards]);
 
   useEffect(() => {
     playerCardsRef.current = playerCards;
@@ -224,7 +230,12 @@ export default function Duel1vs1() {
   const [cardEffect, setCardEffect] = useState(false);
   const [isDealing, setIsDealing] = useState(false);
   const [isReturningToDeck, setIsReturningToDeck] = useState(false);
+  const isReturningToDeckRef = useRef(false);
   const [trickWinner, setTrickWinner] = useState<'player' | 'opp' | null>(null);
+  const trickWinnerRef = useRef<'player' | 'opp' | null>(null);
+
+  useEffect(() => { isReturningToDeckRef.current = isReturningToDeck; }, [isReturningToDeck]);
+  useEffect(() => { trickWinnerRef.current = trickWinner; }, [trickWinner]);
 
   // Temporizador de 30s por turno y estado de rendición
   const [timeLeft, setTimeLeft] = useState<number>(30);
@@ -447,7 +458,9 @@ export default function Duel1vs1() {
     const oppStones = visiblePoints.opp || pointsopp.current || 0;
     const coinsBet = payoutData?.bet || datos.current.coins || 10;
 
-    // 2. El cuadro triunfal estético con cartas originales aparece tras la voz
+    // 2. El cuadro triunfal estético con cartas originales aparece tras la voz y la pausa de carta decisiva
+    const hasFinalCardsOnTable = tableCardsRef.current.length >= 3 || trickWinnerRef.current !== null || isProcessingRef.current;
+    const modalDelayMs = hasFinalCardsOnTable ? 3800 : 2200;
     setTimeout(() => {
       setVictoryModalData({
         isOpen: true,
@@ -468,7 +481,7 @@ export default function Duel1vs1() {
         tournamentPrize: payoutData?.tournamentPrize || payoutData?.winnerPrize || 0,
         finalReady: Boolean(payoutData?.finalReady),
       });
-    }, 2200);
+    }, modalDelayMs);
   };
 
   // Estado del Cuadro de Derrota Épica con Cartas Originales y Revancha
@@ -552,7 +565,9 @@ export default function Duel1vs1() {
     const resolvedIsTournament = Boolean(payoutData?.isTournament ?? isTournamentRoom);
     const resolvedIsTournamentFinal = Boolean(payoutData?.isTournamentFinal ?? (resolvedIsTournament && isTournamentFinalRoom));
 
-    // 2. El cuadro estético de derrota con cartas oficiales aparece tras la voz (2.2s)
+    // 2. El cuadro estético de derrota con cartas oficiales aparece tras la voz y la pausa de carta decisiva
+    const hasFinalCardsOnTable = tableCardsRef.current.length >= 3 || trickWinnerRef.current !== null || isProcessingRef.current;
+    const modalDelayMs = hasFinalCardsOnTable ? 3800 : 2200;
     setTimeout(() => {
       setDefeatModalData({
         isOpen: true,
@@ -572,7 +587,7 @@ export default function Duel1vs1() {
         tournamentBuyIn: payoutData?.tournamentBuyIn || 0,
         tournamentTotalPot: payoutData?.tournamentTotalPot || 0,
       });
-    }, 2200);
+    }, modalDelayMs);
   };
 
   const handleClaimRivalTimeout = async () => {
@@ -1474,25 +1489,48 @@ export default function Duel1vs1() {
       // Sincronización autoritativa de la mesa y el rol de tiro (Mano vs Pie)
       if (state.hasLeadMove && state.leadMove?.content) {
         const oppParts = state.leadMove.content.split(' ');
-        const oppSocket = oppParts[0] || '';
-        const oppCardId = parseInt(oppParts[2] || '-1');
-        if (oppSocket) playeropp.current = oppSocket;
-        if (!isNaN(oppCardId) && oppCardId >= 0) {
-          const oppCard = Baraja(oppCardId, 0);
-          cpoppRef.current = oppCard;
-          setTableCards([cpEightRef.current, oppCard]);
-        }
-        roundturn.current = false; // Hay carta del rival en mesa: me toca responder (Pie)
-        // BLINDAJE: Si hay una carta del rival esperando en la mesa, SIEMPRE me toca responder
-        setIsMyTurn(true);
-        switchturn.current = true;
-        if (!hadLeadBefore) {
-          setTimeLeft(30);
+        const leadSocket = oppParts[0] || '';
+        const leadCardId = parseInt(oppParts[2] || '-1');
+        const isOwnLead = (Boolean(leadSocket) && Boolean(connection?.connectionId) && leadSocket === connection.connectionId) || state.isOpponentLead === false;
+
+        if (isOwnLead) {
+          // La carta en mesa es NUESTRA propia salida (Mano): NO convertirla en carta del rival
+          if (!isNaN(leadCardId) && leadCardId >= 0) {
+            const ownLeadCard: Card = { ...Baraja(leadCardId, 0), playedBy: 'player' };
+            cpownRef.current = ownLeadCard;
+            cpoppRef.current = { id: -1, position: -1, suit: "", number: -1, image: "" };
+            if (tableCardsRef.current.length < 3 && trickWinnerRef.current === null) {
+              setTableCards([cpEightRef.current, ownLeadCard]);
+            }
+          }
+          roundturn.current = true;
+          setIsMyTurn(false);
+          switchturn.current = false;
+        } else {
+          if (leadSocket) playeropp.current = leadSocket;
+          if (!isNaN(leadCardId) && leadCardId >= 0) {
+            const oppCard: Card = { ...Baraja(leadCardId, 0), playedBy: 'opp' };
+            cpoppRef.current = oppCard;
+            if (tableCardsRef.current.length < 3 && trickWinnerRef.current === null) {
+              setTableCards([cpEightRef.current, oppCard]);
+            }
+          }
+          roundturn.current = false; // Hay carta del rival en mesa: me toca responder (Pie)
+          // BLINDAJE: Si hay una carta del rival esperando en la mesa, SIEMPRE me toca responder
+          setIsMyTurn(true);
+          switchturn.current = true;
+          if (!hadLeadBefore) {
+            setTimeLeft(30);
+          }
         }
       } else {
-        cpoppRef.current = { id: -1, position: -1, suit: "", number: -1, image: "" };
-        cpownRef.current = { id: -1, position: -1, suit: "", number: -1, image: "" };
-        setTableCards([cpEightRef.current]);
+        // NO borrar la mesa si hay cartas decisivas o una baza en pausa visual
+        const isShowingTrickResult = trickWinnerRef.current !== null || isReturningToDeckRef.current || isProcessingRef.current || tableCardsRef.current.length >= 3 || Boolean(state.isHandTransitioning);
+        if (!isShowingTrickResult) {
+          cpoppRef.current = { id: -1, position: -1, suit: "", number: -1, image: "" };
+          cpownRef.current = { id: -1, position: -1, suit: "", number: -1, image: "" };
+          setTableCards([cpEightRef.current]);
+        }
         if (state.isMyTurn) {
           roundturn.current = true; // Si es mi turno y la mesa está vacía, soy Mano (Orden 82)
         }
@@ -2070,7 +2108,7 @@ export default function Duel1vs1() {
           roundturn.current = true;
           strMessage = `${activeOwnId} ${activeOppId} ${cardZero.id} ${turnFlagStr}`;
           dato = { game: idGame.current, order: numOrder, content: strMessage };
-          setTableCards([cpEightRef.current, cpownRef.current]);
+          setTableCards([cpEightRef.current, { ...cpownRef.current, playedBy: 'player' }]);
           switchturn.current = false;
           setIsMyTurn(false);
           setTimeLeft(30);
@@ -2111,7 +2149,7 @@ export default function Duel1vs1() {
           numOrder = 83;
           roundturn.current = false;
           strMessage = `${activeOppId} ${leadCardId} ${activeOwnId} ${cardZero.id} ${currentLifeId} ${turnFlagStr}`;
-          setTableCards([cpEightRef.current, cpoppRef.current, cpownRef.current]);
+          setTableCards([cpEightRef.current, { ...cpoppRef.current, playedBy: 'opp' }, { ...cpownRef.current, playedBy: 'player' }]);
           dato = { game: idGame.current, order: numOrder, content: strMessage };
           switchturn.current = false;
           setIsMyTurn(false);
@@ -2517,11 +2555,16 @@ export default function Duel1vs1() {
         switchturn.current = true;
         setIsMyTurn(true);
         setTimeLeft(30);
-        cpoppRef.current = cardZero;
-        roundturn.current = false;
         const oppConnId = Trozo(modelo.content, 0);
+        // Blindaje: nunca tratar nuestra propia carta de salida como si fuera del rival
+        if (oppConnId && connection?.connectionId && oppConnId === connection.connectionId) {
+          console.warn("[ResponseCard1vs1] Descartando orden 84 propia reenviada por sync.");
+          return;
+        }
         if (oppConnId) playeropp.current = oppConnId;
-        setTableCards(prev => [cpEightRef.current, cpoppRef.current]);
+        cpoppRef.current = { ...cardZero, playedBy: 'opp' };
+        roundturn.current = false;
+        setTableCards(prev => [cpEightRef.current, { ...cardZero, playedBy: 'opp' }]);
         isProcessingRef.current = false;
         setIsProcessingMove(false);
         setIsWaitingOppTumba(false);
@@ -2533,13 +2576,23 @@ export default function Duel1vs1() {
         }
         lastProcessedCardRef.current = cardMsgKey;
         oponentCards.current = Math.max(0, oponentCards.current - 1);
+        const serverLeadId = parseInt(Trozo(modelo.content, 0));
+        const serverLifeId = parseInt(Trozo(modelo.content, 2));
+        const ownCardSafe: Card = (cpownRef.current?.id >= 0)
+          ? cpownRef.current
+          : (!isNaN(serverLeadId) && serverLeadId >= 0 ? Baraja(serverLeadId, 0) : cpownRef.current);
+        const lifeCardSafe: Card = (cpEightRef.current?.id >= 0)
+          ? cpEightRef.current
+          : (!isNaN(serverLifeId) && serverLifeId >= 0 ? Baraja(serverLifeId, 0) : cpEightRef.current);
+        if (ownCardSafe?.id >= 0) cpownRef.current = ownCardSafe;
+        if (lifeCardSafe?.id >= 0) cpEightRef.current = lifeCardSafe;
         const cardZero: Card = Baraja(parseInt(Trozo(modelo.content, 1)), 0);
         const Razon: string = Trozo(modelo.content, 3);
         const Orden: string = Trozo(modelo.content, 4);
         isProcessingRef.current = true;
         setIsProcessingMove(true);
         playCardSound();
-        setTableCards([cpEightRef.current, cpownRef.current, cardZero]);
+        setTableCards([lifeCardSafe, { ...ownCardSafe, playedBy: 'player' }, { ...cardZero, playedBy: 'opp' }]);
         let xcad: string = "";
         const winner = Razon == "1" ? 'player' : 'opp';
         setTrickWinner(winner);
@@ -2676,7 +2729,7 @@ export default function Duel1vs1() {
                 switchturn.current = false;
                 setIsMyTurn(false);
                 // Mantener las cartas sobre el tapete para que el jugador vea claramente la jugada final
-                setTableCards([cpEightRef.current, cpownRef.current, cardZero]);
+                setTableCards([cpEightRef.current, { ...cpownRef.current, playedBy: 'player' }, { ...cardZero, playedBy: 'opp' }]);
                 if (!hasPlayedGameOverVoiceRef.current) {
                   hasPlayedGameOverVoiceRef.current = true;
                   stopVoiceAudio();
@@ -2762,7 +2815,7 @@ export default function Duel1vs1() {
                 isProcessingRef.current = false;
                 setIsProcessingMove(false);
                 // Mantener las cartas sobre el tapete para que el jugador vea claramente la jugada final
-                setTableCards([cpEightRef.current, cpownRef.current, cardZero]);
+                setTableCards([cpEightRef.current, { ...cpownRef.current, playedBy: 'player' }, { ...cardZero, playedBy: 'opp' }]);
                 hasPlayedGameOverVoiceRef.current = true;
                 playVoiceAudio('derrota_partida', "Partida terminada. Los rivales se llevaron la victoria.");
                 vibrateDevice('reject');
@@ -2938,7 +2991,7 @@ export default function Duel1vs1() {
               switchturn.current = false;
               setIsMyTurn(false);
               // Mantener las cartas sobre el tapete
-              setTableCards([cpEightRef.current, cpoppRef.current, cpownRef.current]);
+              setTableCards([cpEightRef.current, { ...cpoppRef.current, playedBy: 'opp' }, { ...cpownRef.current, playedBy: 'player' }]);
               if (!hasPlayedGameOverVoiceRef.current) {
                 hasPlayedGameOverVoiceRef.current = true;
                 stopVoiceAudio();
@@ -3023,7 +3076,7 @@ export default function Duel1vs1() {
               isProcessingRef.current = false;
               setIsProcessingMove(false);
               // Mantener las cartas sobre el tapete
-              setTableCards([cpEightRef.current, cpoppRef.current, cpownRef.current]);
+              setTableCards([cpEightRef.current, { ...cpoppRef.current, playedBy: 'opp' }, { ...cpownRef.current, playedBy: 'player' }]);
               hasPlayedGameOverVoiceRef.current = true;
               playVoiceAudio('derrota_partida', "Partida terminada. Los rivales se llevaron la victoria.");
               vibrateDevice('reject');
@@ -4165,7 +4218,9 @@ export default function Duel1vs1() {
                     {/* Cartas lanzadas en la mesa (Máximo 2 cartas enfrentadas con pausa para apreciar) */}
                     <div className='flex flex-row gap-2 sm:gap-3 items-center min-w-[130px] sm:min-w-[170px] justify-center min-h-[85px] sm:min-h-[105px]'>
                       {tableCards && tableCards.slice(1).map((card: any, index: any) => {
-                        const isOpponentCard = (index === 0 && !roundturn.current) || (index === 1 && roundturn.current);
+                        const isOpponentCard = card?.playedBy
+                          ? card.playedBy === 'opp'
+                          : ((index === 0 && !roundturn.current) || (index === 1 && roundturn.current));
                         return (
                           <div
                             key={`${card.id}-${index}`}
@@ -4591,7 +4646,7 @@ export default function Duel1vs1() {
         } else {
           const cardZero : Card = Baraja(parseInt(Trozo(modelo.content,1)),0);
           const Razon : string = Trozo(modelo.content,3);
-          setTableCards([cpEightRef.current, cpownRef.current, cardZero]);
+          setTableCards([cpEightRef.current, { ...cpownRef.current, playedBy: 'player' }, { ...cardZero, playedBy: 'opp' }]);
           let xcad : string = "";
           console.log("Razon: ",Razon," playerturn: ",playerturn);
           if (Razon == playerturn.current) {
