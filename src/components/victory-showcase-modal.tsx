@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Trophy, Share2, RefreshCw, LogOut, Check, Sparkles, Swords, Crown, ArrowRight, Coins, Award } from 'lucide-react';
+import { Trophy, Share2, RefreshCw, LogOut, Check, Sparkles, Swords, Crown, ArrowRight, Coins, Award, CircleDot, MessageCircle } from 'lucide-react';
 
 export interface VictoryShowcaseModalProps {
   isOpen: boolean;
@@ -59,7 +59,7 @@ export default function VictoryShowcaseModal({
   const isSemiFinalWin = isTournament && !isTournamentFinal;
 
   const potTotal = isTournament
-    ? (tournamentTotalPot > 0 ? tournamentTotalPot : (tournamentBuyIn > 0 ? tournamentBuyIn * 4 : 200))
+    ? (tournamentTotalPot > 0 ? tournamentTotalPot : (tournamentBuyIn > 0 ? tournamentBuyIn * 4 : 4000))
     : stakeCoins * (is2v2 ? 4 : 2);
   const houseFee = isTournament
     ? (tournamentCommission > 0 ? tournamentCommission : Math.round(potTotal * 0.10))
@@ -139,7 +139,7 @@ export default function VictoryShowcaseModal({
         {/* 1. Trofeo y Encabezado Triunfal */}
         <div className="relative z-10 flex flex-col items-center mb-2">
           {isTournament && (
-            <span className={`mb-2 inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-[10px] font-black uppercase tracking-widest border ${
+            <span className={`mb-3.5 inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-[10px] font-black uppercase tracking-widest border ${
               isChampion
                 ? 'bg-yellow-400/20 text-yellow-200 border-yellow-300/70'
                 : 'bg-emerald-500/20 text-emerald-200 border-emerald-400/60'
@@ -257,8 +257,8 @@ export default function VictoryShowcaseModal({
               <span className="mt-0.5 rounded-md bg-emerald-500/20 px-1.5 py-0.2 text-[8px] sm:text-[9px] font-black text-emerald-300 border border-emerald-400/40 uppercase">
                 {isChampion ? 'Campeón' : isSemiFinalWin ? 'Finalista' : '¡Victoria!'}
               </span>
-              <span className="mt-0.5 text-[10px] sm:text-[11px] font-black text-yellow-400">
-                🪨 {winnerStones} Piedras
+              <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-black text-yellow-400">
+                <CircleDot className="h-3 w-3 text-yellow-400" /> {winnerStones} Piedras
               </span>
             </div>
 
@@ -284,8 +284,8 @@ export default function VictoryShowcaseModal({
               <span className="mt-0.5 rounded-md bg-red-500/20 px-1.5 py-0.2 text-[8px] sm:text-[9px] font-black text-red-300 border border-red-400/30 uppercase">
                 {isChampion ? 'Subcampeón' : 'Eliminado'}
               </span>
-              <span className="mt-0.5 text-[10px] sm:text-[11px] font-bold text-slate-400">
-                🪨 {loserStones} Piedras
+              <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold text-slate-400">
+                <CircleDot className="h-3 w-3 text-slate-400" /> {loserStones} Piedras
               </span>
             </div>
 
@@ -392,7 +392,7 @@ export default function VictoryShowcaseModal({
             onClick={handleShareWhatsApp}
             className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#25D366] to-[#1ea952] hover:from-[#2ae772] hover:to-[#20b859] py-2.5 px-3 text-xs sm:text-sm font-black uppercase tracking-wider text-white shadow-[0_4px_15px_rgba(37,211,102,0.4)] active:scale-95 transition-all duration-200 cursor-pointer"
           >
-            <span className="text-base sm:text-lg">📱</span>
+            <MessageCircle className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" />
             <span>
               {isChampion
                 ? 'Presumir Campeonato en WhatsApp'

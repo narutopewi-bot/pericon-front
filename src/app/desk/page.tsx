@@ -651,6 +651,14 @@ export default function Desk() {
               <span className="font-extrabold text-xs sm:text-sm tracking-wide">
                 {globalAnnouncement.message}
               </span>
+              {globalAnnouncement.type === "torneo" && (
+                <button
+                  onClick={() => setTournamentOpen(true)}
+                  className="mt-1 sm:mt-0 inline-flex items-center justify-center rounded-lg bg-amber-950 text-yellow-300 hover:bg-black px-3 py-1 text-[11px] font-black uppercase tracking-wide shadow cursor-pointer shrink-0 transition"
+                >
+                  Ver Torneo
+                </button>
+              )}
             </div>
           </div>
           <button

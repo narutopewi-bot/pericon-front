@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Swords, RefreshCw, LogOut, Check, HeartCrack, Share2, Crown, Award, Coins, ArrowRight } from 'lucide-react';
+import { Swords, RefreshCw, LogOut, Check, HeartCrack, Share2, Crown, Award, Coins, ArrowRight, CircleDot, MessageCircle } from 'lucide-react';
 
 export interface DefeatShowcaseModalProps {
   isOpen: boolean;
@@ -55,7 +55,7 @@ export default function DefeatShowcaseModal({
   const isRunnerUp = isTournament && isTournamentFinal;
   const isSemiFinalLoss = isTournament && !isTournamentFinal;
   const potTotal = isTournament
-    ? (tournamentTotalPot > 0 ? tournamentTotalPot : (tournamentBuyIn > 0 ? tournamentBuyIn * 4 : 200))
+    ? (tournamentTotalPot > 0 ? tournamentTotalPot : (tournamentBuyIn > 0 ? tournamentBuyIn * 4 : 4000))
     : stakeCoins * (is2v2 ? 4 : 2);
   const displayWinner = winnerName && winnerName !== 'nulo' ? winnerName : 'Rival';
   const displayLoser = loserName && loserName !== 'nulo' ? loserName : 'Tú';
@@ -125,7 +125,7 @@ export default function DefeatShowcaseModal({
         </div>
 
         {/* 2. Abanico de Cartas Originales de El Pericón */}
-        <div className="relative z-10 my-2 flex flex-col items-center">
+        <div className="relative z-10 mt-3 mb-2 flex flex-col items-center">
           <div className="flex items-center justify-center -space-x-3.5 sm:-space-x-4 h-20 sm:h-24">
             
             {/* 4 de Basto */}
@@ -203,8 +203,8 @@ export default function DefeatShowcaseModal({
               <span className="mt-0.5 rounded-md bg-emerald-500/20 px-1.5 py-0.2 text-[8px] sm:text-[9px] font-black text-emerald-300 border border-emerald-400/40 uppercase">
                 ¡Victoria!
               </span>
-              <span className="mt-0.5 text-[10px] sm:text-[11px] font-black text-yellow-400">
-                🪨 {winnerStones} Piedras
+              <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-black text-yellow-400">
+                <CircleDot className="h-3 w-3 text-yellow-400" /> {winnerStones} Piedras
               </span>
             </div>
 
@@ -230,8 +230,8 @@ export default function DefeatShowcaseModal({
               <span className="mt-0.5 rounded-md bg-rose-500/20 px-1.5 py-0.2 text-[8px] sm:text-[9px] font-black text-rose-300 border border-rose-400/30 uppercase">
                 Derrotado
               </span>
-              <span className="mt-0.5 text-[10px] sm:text-[11px] font-bold text-slate-400">
-                🪨 {loserStones} Piedras
+              <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold text-slate-400">
+                <CircleDot className="h-3 w-3 text-slate-400" /> {loserStones} Piedras
               </span>
             </div>
 
@@ -292,7 +292,7 @@ export default function DefeatShowcaseModal({
                   onClick={handleShareWhatsApp}
                   className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#25D366] to-[#1ea952] hover:from-[#2ae772] hover:to-[#20b859] py-2 px-3 text-[11px] sm:text-xs font-black uppercase tracking-wider text-white shadow-[0_3px_10px_rgba(37,211,102,0.35)] active:scale-95 transition-all duration-200 cursor-pointer"
                 >
-                  <span className="text-base">📱</span>
+                  <MessageCircle className="h-4 w-4 shrink-0" />
                   <span>Compartir Subcampeonato</span>
                 </button>
               )}
@@ -314,7 +314,7 @@ export default function DefeatShowcaseModal({
                 onClick={handleShareWhatsApp}
                 className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#25D366] to-[#1ea952] hover:from-[#2ae772] hover:to-[#20b859] py-2 px-3 text-[11px] sm:text-xs font-black uppercase tracking-wider text-white shadow-[0_3px_10px_rgba(37,211,102,0.35)] active:scale-95 transition-all duration-200"
               >
-                <span className="text-base">📱</span>
+                <MessageCircle className="h-4 w-4 shrink-0" />
                 <span>Retar a Revancha en WhatsApp</span>
               </button>
 
