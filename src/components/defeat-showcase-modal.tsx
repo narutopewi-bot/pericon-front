@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Swords, RefreshCw, LogOut, Check, HeartCrack, Share2, Crown, ShieldAlert } from 'lucide-react';
+import { Swords, RefreshCw, LogOut, Check, HeartCrack, Share2, Crown, Award, Coins, ArrowRight, CircleDot, MessageCircle } from 'lucide-react';
 
 export interface DefeatShowcaseModalProps {
   isOpen: boolean;
@@ -15,6 +15,11 @@ export interface DefeatShowcaseModalProps {
   newBalance?: number;
   is2v2?: boolean;
   isFriendlyRoom?: boolean;
+  isTournament?: boolean;
+  isTournamentFinal?: boolean;
+  tournamentName?: string;
+  tournamentBuyIn?: number;
+  tournamentTotalPot?: number;
   isRematchPending?: boolean;
   endReason?: string;
   onRequestRevancha: () => void;
@@ -33,6 +38,11 @@ export default function DefeatShowcaseModal({
   newBalance,
   is2v2 = false,
   isFriendlyRoom = false,
+  isTournament = false,
+  isTournamentFinal = false,
+  tournamentName,
+  tournamentBuyIn = 0,
+  tournamentTotalPot = 0,
   isRematchPending = false,
   endReason,
   onRequestRevancha,
@@ -42,11 +52,18 @@ export default function DefeatShowcaseModal({
 
   if (!isOpen) return null;
 
-  const potTotal = stakeCoins * (is2v2 ? 4 : 2);
+  const isRunnerUp = isTournament && isTournamentFinal;
+  const isSemiFinalLoss = isTournament && !isTournamentFinal;
+  const potTotal = isTournament
+    ? (tournamentTotalPot > 0 ? tournamentTotalPot : (tournamentBuyIn > 0 ? tournamentBuyIn * 4 : 4000))
+    : stakeCoins * (is2v2 ? 4 : 2);
   const displayWinner = winnerName && winnerName !== 'nulo' ? winnerName : 'Rival';
   const displayLoser = loserName && loserName !== 'nulo' ? loserName : 'Tú';
+  const displayTourneyName = tournamentName && tournamentName.trim() ? tournamentName.trim() : 'el Torneo';
 
-  const shareText = `🎴 ¡Buena partida @${displayWinner}! Te llevaste esta mano en El Pericón (${winnerStones} a ${loserStones} piedras), ¡pero exijo REVANCHA inmediata! ⚔️\n\n¿Tienes el valor de volver a enfrentarme? ¡Acepta el duelo ahora en https://pericon.lat !`;
+  const shareText = isRunnerUp
+    ? `🥈 ¡Quedé SUBCAMPEÓN en ${displayTourneyName} de El Pericón!\n\nLlegué hasta la Gran Final contra @${displayWinner} (${winnerStones} a ${loserStones} piedras). ¡En el próximo torneo voy por la copa! 🏆\n\nÚnete en https://pericon.lat !`
+    : `🎴 ¡Buena partida @${displayWinner}! Te llevaste esta mano en El Pericón (${winnerStones} a ${loserStones} piedras), ¡pero exijo REVANCHA inmediata! ⚔️\n\n¿Tienes el valor de volver a enfrentarme? ¡Acepta el duelo ahora en https://pericon.lat !`;
 
   const handleShareWhatsApp = () => {
     const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`;
@@ -74,14 +91,32 @@ export default function DefeatShowcaseModal({
 
         {/* 1. Ícono y Encabezado de Partida Finalizada */}
         <div className="relative z-10 flex flex-col items-center mb-2">
-          <div className="relative flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-red-600 via-rose-700 to-amber-900 shadow-[0_0_25px_rgba(225,29,72,0.5)] border-2 border-red-300">
-            <HeartCrack className="h-6 w-6 sm:h-7 sm:w-7 text-white animate-pulse" />
+          <div className={`relative flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-2xl border-2 ${
+            isRunnerUp
+              ? 'bg-gradient-to-br from-slate-300 via-slate-400 to-amber-500 border-amber-200 shadow-[0_0_25px_rgba(250,204,21,0.4)]'
+              : 'bg-gradient-to-br from-red-600 via-rose-700 to-amber-900 border-red-300 shadow-[0_0_25px_rgba(225,29,72,0.5)]'
+          }`}>
+            {isRunnerUp ? (
+              <Award className="h-7 w-7 text-slate-950" />
+            ) : (
+              <HeartCrack className="h-6 w-6 sm:h-7 sm:w-7 text-white animate-pulse" />
+            )}
           </div>
-          <h1 className="mt-2 text-xl sm:text-2xl font-black uppercase tracking-wider text-rose-300 drop-shadow-[0_2px_8px_rgba(225,29,72,0.7)]">
-            Partida Finalizada
+          <h1 className={`mt-2 text-xl sm:text-2xl font-black uppercase tracking-wider drop-shadow-[0_2px_8px_rgba(225,29,72,0.7)] ${
+            isRunnerUp ? 'text-amber-200' : 'text-rose-300'
+          }`}>
+            {isRunnerUp
+              ? '¡Subcampeón del Torneo!'
+              : isSemiFinalLoss
+              ? 'Eliminado en Semifinales'
+              : 'Partida Finalizada'}
           </h1>
-          <p className="text-[11px] sm:text-xs font-bold text-red-300/80 uppercase tracking-wide">
-            {endReason === "TiempoAgotado" || endReason === "TiempoAgotadoRival" 
+          <p className="text-[11px] sm:text-xs font-bold text-red-300/80 tracking-wide">
+            {isRunnerUp
+              ? `Gran batalla en la Gran Final de ${displayTourneyName}`
+              : isSemiFinalLoss
+              ? `Buen juego en ${displayTourneyName}. ¡Te esperamos en el próximo!`
+              : endReason === "TiempoAgotado" || endReason === "TiempoAgotadoRival" 
               ? "⏳ Tiempo de turno agotado"
               : endReason === "Rendicion" 
                 ? "🏳️ Abandono de partida" 
@@ -90,7 +125,7 @@ export default function DefeatShowcaseModal({
         </div>
 
         {/* 2. Abanico de Cartas Originales de El Pericón */}
-        <div className="relative z-10 my-2 flex flex-col items-center">
+        <div className="relative z-10 mt-3 mb-2 flex flex-col items-center">
           <div className="flex items-center justify-center -space-x-3.5 sm:-space-x-4 h-20 sm:h-24">
             
             {/* 4 de Basto */}
@@ -168,8 +203,8 @@ export default function DefeatShowcaseModal({
               <span className="mt-0.5 rounded-md bg-emerald-500/20 px-1.5 py-0.2 text-[8px] sm:text-[9px] font-black text-emerald-300 border border-emerald-400/40 uppercase">
                 ¡Victoria!
               </span>
-              <span className="mt-0.5 text-[10px] sm:text-[11px] font-black text-yellow-400">
-                🪨 {winnerStones} Piedras
+              <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-black text-yellow-400">
+                <CircleDot className="h-3 w-3 text-yellow-400" /> {winnerStones} Piedras
               </span>
             </div>
 
@@ -195,8 +230,8 @@ export default function DefeatShowcaseModal({
               <span className="mt-0.5 rounded-md bg-rose-500/20 px-1.5 py-0.2 text-[8px] sm:text-[9px] font-black text-rose-300 border border-rose-400/30 uppercase">
                 Derrotado
               </span>
-              <span className="mt-0.5 text-[10px] sm:text-[11px] font-bold text-slate-400">
-                🪨 {loserStones} Piedras
+              <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold text-slate-400">
+                <CircleDot className="h-3 w-3 text-slate-400" /> {loserStones} Piedras
               </span>
             </div>
 
@@ -205,19 +240,34 @@ export default function DefeatShowcaseModal({
 
         {/* 4. Resumen de Saldo y Descuento */}
         <div className="relative z-10 mb-2.5 rounded-xl border border-red-500/30 bg-black/60 p-2 sm:p-2.5 text-[11px] sm:text-xs text-slate-300">
-          <div className="flex justify-between items-center mb-0.5">
-            <span>🪙 {isFriendlyRoom ? 'Tarifa de sala abonada:' : 'Monedas descontadas:'}</span>
-            <span className="font-extrabold text-red-400">-{stakeCoins} monedas</span>
-          </div>
-          <div className="flex justify-between items-center mb-0.5">
-            <span>💰 Pozo total disputado:</span>
-            <span className="font-bold text-slate-300">{potTotal} monedas</span>
-          </div>
+          {isTournament ? (
+            <>
+              <div className="flex justify-between items-center mb-0.5">
+                <span className="inline-flex items-center gap-1"><Coins className="h-3.5 w-3.5 text-amber-400" /> Entrada del torneo (ya abonada):</span>
+                <span className="font-extrabold text-amber-300">{tournamentBuyIn > 0 ? `${tournamentBuyIn} monedas` : 'Pagada al inscribirte'}</span>
+              </div>
+              <div className="flex justify-between items-center mb-0.5">
+                <span>Pozo del torneo:</span>
+                <span className="font-bold text-slate-200">{potTotal} monedas</span>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex justify-between items-center mb-0.5">
+                <span className="inline-flex items-center gap-1"><Coins className="h-3.5 w-3.5 text-amber-400" /> {isFriendlyRoom ? 'Tarifa de sala abonada:' : 'Monedas descontadas:'}</span>
+                <span className="font-extrabold text-red-400">-{stakeCoins} monedas</span>
+              </div>
+              <div className="flex justify-between items-center mb-0.5">
+                <span>Pozo total disputado:</span>
+                <span className="font-bold text-slate-300">{potTotal} monedas</span>
+              </div>
+            </>
+          )}
           {newBalance !== undefined && (
             <>
               <div className="my-1 h-px bg-white/10" />
               <div className="flex justify-between items-center text-xs sm:text-sm font-black text-amber-300">
-                <span>👛 Tu nuevo saldo:</span>
+                <span>Tu saldo actual:</span>
                 <span className="drop-shadow-[0_0_8px_rgba(250,204,21,0.4)]">{newBalance} Monedas</span>
               </div>
             </>
@@ -227,52 +277,76 @@ export default function DefeatShowcaseModal({
         {/* 5. Botones de Acción */}
         <div className="relative z-10 flex flex-col gap-1.5 sm:gap-2">
           
-          {/* Botón Pedir Revancha */}
-          <button
-            onClick={onRequestRevancha}
-            disabled={isRematchPending}
-            className={`w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-600 via-yellow-600 to-amber-700 hover:from-amber-500 hover:to-yellow-500 py-2.5 px-3 text-xs sm:text-sm font-black uppercase tracking-wider text-white shadow-[0_4px_15px_rgba(217,119,6,0.4)] active:scale-95 transition-all duration-200 ${isRematchPending ? 'opacity-60 cursor-not-allowed' : ''}`}
-          >
-            <RefreshCw className={`h-4 w-4 ${isRematchPending ? 'animate-spin' : ''}`} />
-            <span>{isRematchPending ? 'Esperando Respuesta...' : '¡Exigir Revancha Inmediata!'}</span>
-          </button>
+          {isTournament ? (
+            <>
+              <button
+                onClick={onExitLobby}
+                className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 py-2.5 px-3 text-xs sm:text-sm font-black uppercase tracking-wider text-slate-950 shadow-lg active:scale-95 transition-all duration-200 cursor-pointer"
+              >
+                <ArrowRight className="h-4 w-4" />
+                <span>{isRunnerUp ? 'Ver Resultados en la Llave' : 'Ver Llave del Torneo'}</span>
+              </button>
 
-          {/* Botón Retar por WhatsApp */}
-          <button
-            onClick={handleShareWhatsApp}
-            className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#25D366] to-[#1ea952] hover:from-[#2ae772] hover:to-[#20b859] py-2 px-3 text-[11px] sm:text-xs font-black uppercase tracking-wider text-white shadow-[0_3px_10px_rgba(37,211,102,0.35)] active:scale-95 transition-all duration-200"
-          >
-            <span className="text-base">📱</span>
-            <span>Retar a Revancha en WhatsApp</span>
-          </button>
-
-          {/* Fila Copiar Enlace y Salir */}
-          <div className="grid grid-cols-2 gap-2 mt-0.5">
-            <button
-              onClick={handleCopyLink}
-              className="flex items-center justify-center gap-1 rounded-lg bg-white/5 hover:bg-white/10 py-1.5 text-[10px] sm:text-[11px] font-bold text-slate-300 border border-white/10 transition-colors"
-            >
-              {copied ? (
-                <>
-                  <Check className="h-3 w-3 text-emerald-400" />
-                  <span className="text-emerald-300">¡Copiado!</span>
-                </>
-              ) : (
-                <>
-                  <Share2 className="h-3 w-3 text-slate-400" />
-                  <span>Copiar Reto</span>
-                </>
+              {isRunnerUp && (
+                <button
+                  onClick={handleShareWhatsApp}
+                  className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#25D366] to-[#1ea952] hover:from-[#2ae772] hover:to-[#20b859] py-2 px-3 text-[11px] sm:text-xs font-black uppercase tracking-wider text-white shadow-[0_3px_10px_rgba(37,211,102,0.35)] active:scale-95 transition-all duration-200 cursor-pointer"
+                >
+                  <MessageCircle className="h-4 w-4 shrink-0" />
+                  <span>Compartir Subcampeonato</span>
+                </button>
               )}
-            </button>
+            </>
+          ) : (
+            <>
+              {/* Botón Pedir Revancha */}
+              <button
+                onClick={onRequestRevancha}
+                disabled={isRematchPending}
+                className={`w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-600 via-yellow-600 to-amber-700 hover:from-amber-500 hover:to-yellow-500 py-2.5 px-3 text-xs sm:text-sm font-black uppercase tracking-wider text-white shadow-[0_4px_15px_rgba(217,119,6,0.4)] active:scale-95 transition-all duration-200 ${isRematchPending ? 'opacity-60 cursor-not-allowed' : ''}`}
+              >
+                <RefreshCw className={`h-4 w-4 ${isRematchPending ? 'animate-spin' : ''}`} />
+                <span>{isRematchPending ? 'Esperando Respuesta...' : '¡Exigir Revancha Inmediata!'}</span>
+              </button>
 
-            <button
-              onClick={onExitLobby}
-              className="flex items-center justify-center gap-1 rounded-lg bg-slate-800/90 hover:bg-slate-700/90 py-1.5 text-[10px] sm:text-[11px] font-bold text-slate-300 border border-slate-700 transition-colors"
-            >
-              <LogOut className="h-3 w-3 text-slate-400" />
-              <span>Volver al Menú</span>
-            </button>
-          </div>
+              {/* Botón Retar por WhatsApp */}
+              <button
+                onClick={handleShareWhatsApp}
+                className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#25D366] to-[#1ea952] hover:from-[#2ae772] hover:to-[#20b859] py-2 px-3 text-[11px] sm:text-xs font-black uppercase tracking-wider text-white shadow-[0_3px_10px_rgba(37,211,102,0.35)] active:scale-95 transition-all duration-200"
+              >
+                <MessageCircle className="h-4 w-4 shrink-0" />
+                <span>Retar a Revancha en WhatsApp</span>
+              </button>
+
+              {/* Fila Copiar Enlace y Salir */}
+              <div className="grid grid-cols-2 gap-2 mt-0.5">
+                <button
+                  onClick={handleCopyLink}
+                  className="flex items-center justify-center gap-1 rounded-lg bg-white/5 hover:bg-white/10 py-1.5 text-[10px] sm:text-[11px] font-bold text-slate-300 border border-white/10 transition-colors"
+                >
+                  {copied ? (
+                    <>
+                      <Check className="h-3 w-3 text-emerald-400" />
+                      <span className="text-emerald-300">¡Copiado!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Share2 className="h-3 w-3 text-slate-400" />
+                      <span>Copiar Reto</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  onClick={onExitLobby}
+                  className="flex items-center justify-center gap-1 rounded-lg bg-slate-800/90 hover:bg-slate-700/90 py-1.5 text-[10px] sm:text-[11px] font-bold text-slate-300 border border-slate-700 transition-colors"
+                >
+                  <LogOut className="h-3 w-3 text-slate-400" />
+                  <span>Volver al Menú</span>
+                </button>
+              </div>
+            </>
+          )}
 
         </div>
 

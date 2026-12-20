@@ -1926,7 +1926,7 @@ export default function AdminPage() {
       return `¡Hola ${username}! 🃏 Te saluda el equipo de El Pericón. Te invitamos a unirte a nuestro Grupo Oficial de WhatsApp para enterarte de partidas, torneos relámpago, promociones y recargas: ${link}`;
     }
     if (whatsappTemplate === "torneo") {
-      return `¡Hola ${username}! 🏆 Te escribe la administración de El Pericón. Te invitamos al próximo gran torneo en nuestra plataforma. ¡Participa y gana fabulosos premios!`;
+      return `¡Hola ${username}! 🏆 A partir de hoy YA ESTÁN ACTIVOS los Torneos Diarios en El Pericón (SIN CLAVE y abiertos para todos). Entrada: 1.000 monedas • Premio al Campeón: 3.600 monedas (4 jugadores, eliminación directa: 2 Semifinales y Gran Final). Horario fijo: todos los días a las 8:00 PM (hora Venezuela), aviso 15 min antes y 3 min de gracia. Si hay 1 inscrito se reembolsa; si son 2 juegan Final directa por su pozo; si son 3 el cuarto cupo se completa automáticamente. ¡Inscríbete ya en https://pericon.lat !`;
     }
     if (whatsappTemplate === "promo") {
       return `¡Hola ${username}! 🎁 Te escribe El Pericón. Tenemos promociones activas y recargas con bonificación especial para ti. ¡Entra a jugar hoy!`;
