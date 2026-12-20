@@ -24,6 +24,7 @@ export default function TournamentBracketModal({
   const [joining, setJoining] = useState(false);
   const [starting, setStarting] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const [fillingBots, setFillingBots] = useState(false);
 
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "https://pericon-api-production.up.railway.app";
 
@@ -123,6 +124,34 @@ export default function TournamentBracketModal({
       setErrorMsg('Error de conexión al iniciar el torneo.');
     } finally {
       setStarting(false);
+    }
+  };
+
+  const handleFillBots = async () => {
+    try {
+      setFillingBots(true);
+      setErrorMsg('');
+      setSuccessMsg('');
+      const adminToken = typeof window !== 'undefined' ? (sessionStorage.getItem('guardian_admin_token') || localStorage.getItem('guardian_admin_token') || '') : '';
+      const res = await fetch(`${apiUrl}/api/tournaments/fill-bots`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(adminToken ? { 'X-Admin-Token': adminToken } : {})
+        },
+        body: JSON.stringify({ tournamentId: t?.id })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.message || 'Error al agregar bots de prueba.');
+      } else {
+        setSuccessMsg(data.message || 'Bots de prueba agregados.');
+        fetchTournament(false);
+      }
+    } catch (e) {
+      setErrorMsg('Error de conexión al agregar bots de prueba.');
+    } finally {
+      setFillingBots(false);
     }
   };
 
@@ -239,6 +268,17 @@ export default function TournamentBracketModal({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+            {isAdminUser && t?.status === 'Inscripciones' && participants.length < (t?.maxParticipants || 4) && (
+              <button
+                onClick={handleFillBots}
+                disabled={fillingBots}
+                className="rounded-xl border border-cyan-500/40 bg-cyan-950/50 px-2.5 py-1.5 text-[11px] font-bold text-cyan-200 hover:border-cyan-400 hover:bg-cyan-900/60 transition flex items-center gap-1.5 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                title="Rellenar cupos con bots para probar el torneo"
+              >
+                <Users size={12} />
+                <span className="hidden sm:inline">{fillingBots ? 'Agregando...' : 'Rellenar Bots'}</span>
+              </button>
+            )}
             {isAdminUser && (
               <button
                 onClick={handleResetPilot}

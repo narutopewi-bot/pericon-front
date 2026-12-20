@@ -362,6 +362,8 @@ export default function AdminPage() {
   const [botTodaySummary, setBotTodaySummary] = useState<BotTodaySummary | null>(null);
   const [botYesterdaySummary, setBotYesterdaySummary] = useState<BotTodaySummary | null>(null);
   const [botDailyBreakdown, setBotDailyBreakdown] = useState<BotDailyRow[]>([]);
+  const [botDailyPage, setBotDailyPage] = useState<number>(1);
+  const BOT_DAILY_PAGE_SIZE = 10;
   const [botDateFilter, setBotDateFilter] = useState<string>("today"); // "today" | "yesterday" | "last7" | "all" | "YYYY-MM-DD"
   const [customBotDate, setCustomBotDate] = useState<string>("");
   const [botSearch, setBotSearch] = useState("");
@@ -6563,7 +6565,11 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
                         </td>
                       </tr>
                     ) : (
-                      botDailyBreakdown.map((d) => {
+                      (() => {
+                        const totalPages = Math.max(1, Math.ceil(botDailyBreakdown.length / BOT_DAILY_PAGE_SIZE));
+                        const safePage = Math.min(Math.max(1, botDailyPage), totalPages);
+                        const startIdx = (safePage - 1) * BOT_DAILY_PAGE_SIZE;
+                        return botDailyBreakdown.slice(startIdx, startIdx + BOT_DAILY_PAGE_SIZE).map((d) => {
                         const isSelected = botDateFilter === d.date;
                         return (
                           <tr
@@ -6634,11 +6640,47 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
                             </td>
                           </tr>
                         );
-                      })
+                      });
+                      })()
                     )}
                   </tbody>
                 </table>
               </div>
+
+              {botDailyBreakdown.length > BOT_DAILY_PAGE_SIZE && (() => {
+                const totalPages = Math.max(1, Math.ceil(botDailyBreakdown.length / BOT_DAILY_PAGE_SIZE));
+                const safePage = Math.min(Math.max(1, botDailyPage), totalPages);
+                const startItem = (safePage - 1) * BOT_DAILY_PAGE_SIZE + 1;
+                const endItem = Math.min(botDailyBreakdown.length, safePage * BOT_DAILY_PAGE_SIZE);
+                return (
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-2 border-t border-amber-500/15 text-xs">
+                    <span className="text-amber-200/60">
+                      Mostrando <strong className="text-amber-300">{startItem}–{endItem}</strong> de <strong className="text-amber-300">{botDailyBreakdown.length}</strong> días
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setBotDailyPage(Math.max(1, safePage - 1))}
+                        disabled={safePage <= 1}
+                        className="px-3 py-1.5 rounded-lg bg-[#24140a] border border-amber-500/30 text-amber-300 font-bold hover:bg-amber-500/20 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                      >
+                        ← Anterior
+                      </button>
+                      <span className="text-amber-200/80 font-mono font-bold px-2">
+                        Página {safePage} de {totalPages}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setBotDailyPage(Math.min(totalPages, safePage + 1))}
+                        disabled={safePage >= totalPages}
+                        className="px-3 py-1.5 rounded-lg bg-[#24140a] border border-amber-500/30 text-amber-300 font-bold hover:bg-amber-500/20 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                      >
+                        Siguiente →
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Resumen Acumulado Global del Bot (Histórico Total) */}
