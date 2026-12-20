@@ -263,6 +263,9 @@ export default function TournamentBracketModal({
                 <span className="inline-flex items-center gap-1 text-amber-300 font-bold">
                   <Coins className="h-3.5 w-3.5 text-amber-400" /> {t?.totalPot || (isFourPlayer ? 200 : 400)} monedas
                 </span>
+                <span className="text-cyan-300 font-bold">
+                  • Inicia: {t?.scheduledStartVzla || 'Hoy 08:00 PM VET'}
+                </span>
               </p>
             </div>
           </div>
@@ -329,6 +332,27 @@ export default function TournamentBracketModal({
               <Play size={16} fill="currentColor" />
               <span>ENTRAR A MI PARTIDA</span>
             </button>
+          </div>
+        )}
+
+        {/* Reglas de horario fijo 8:00 PM VET */}
+        {t?.status === 'Inscripciones' && (
+          <div className="mb-3 rounded-xl border border-cyan-500/30 bg-cyan-950/20 px-3 py-2 text-[11px] text-cyan-100/90 flex flex-wrap items-center justify-between gap-2">
+            <span>
+              <strong>Horario fijo 8:00 PM VET:</strong> Aviso automático 15 min antes • 1 inscrito = se cancela y reembolsa • 2 = Gran Final directa por su pozo • 3 = se completa con 1 bot 50/50 • <strong>{t?.graceMinutes || 3} min de gracia</strong>.
+            </span>
+          </div>
+        )}
+
+        {/* 1.5 BANNER: Cupo completo esperando 8:00 PM */}
+        {!isAdminUser && t?.status === 'Inscripciones' && participants.length >= (t?.maxParticipants || 4) && (
+          <div className="mb-4 rounded-2xl border-2 border-emerald-400/70 bg-emerald-950/40 p-3.5 text-center">
+            <span className="text-xs font-black uppercase text-emerald-300 block">
+              Cupo completo ({participants.length}/{t?.maxParticipants || 4}) — Inicia automáticamente {t?.scheduledStartVzla || 'hoy a las 8:00 PM VET'}
+            </span>
+            <span className="text-[11px] text-white/75">
+              Te avisaremos 15 minutos antes. Tendrás {t?.graceMinutes || 3} minutos de gracia para entrar a tu mesa.
+            </span>
           </div>
         )}
 
