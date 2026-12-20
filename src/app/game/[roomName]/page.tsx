@@ -1129,6 +1129,39 @@ export default function Duel1vs1() {
 
   useEffect(() => {
     const runStart = async () => {
+      const rejoinParam = searchParams.get('rejoin');
+      if (connection && !hasConnected.current && rejoinParam) {
+        const rejoinId = Number(rejoinParam);
+        if (Number.isFinite(rejoinId) && rejoinId > 0) {
+          const isP1 = searchParams.get('isP1') !== '0';
+          hasConnected.current = true;
+          hasJoinedFriendlyRef.current = true;
+          idGame.current = rejoinId;
+          datos.current.id = rejoinId;
+          datos.current.flag = isP1;
+          playerturn.current = isP1 ? "1" : "0";
+          setStateown(isP1);
+          if (connection.connectionId) {
+            playerown.current = connection.connectionId;
+          }
+          if (typeof window !== 'undefined' && window.history && window.history.replaceState) {
+            window.history.replaceState(null, '', `/game/${roomName}`);
+          }
+          try {
+            const myName = user?.name && user.name !== 'nulo' ? user.name : '';
+            if (myName) {
+              safeSignalRInvoke(connection, "IdentifyPlayer", myName, user?.email || "", user?.coins || 0).catch(() => {});
+            }
+            await safeSignalRInvoke(connection, "RejoinGame1vs1", rejoinId, isP1);
+            await safeSignalRInvoke(connection, "SyncTable1vs1", rejoinId);
+          } catch (e) {
+            console.error("[RejoinParam] Error al reconectar partida:", e);
+            hasConnected.current = false;
+          }
+          return;
+        }
+      }
+
       const deserialized = searchParams.get('datos');
       if (connection && !hasConnected.current && deserialized) {
         try {
@@ -3121,6 +3154,10 @@ export default function Duel1vs1() {
     if (!connection) return;
     connection.on('OpponentSurrendered', (data: any) => {
       console.log("[OpponentSurrendered] Rival se rindió:", data);
+      if (data?.loserId && connection.connectionId && data.loserId === connection.connectionId) {
+        console.warn("[OpponentSurrendered] Ignorado: el connectionId coincide con el perdedor.");
+        return;
+      }
       setRivalTimeoutData(prev => ({ ...prev, isOpen: false }));
       playSynthSound?.('win');
       triggerEpicVictorySequence({ bet: datos.current.coins, isSurrender: true });
@@ -3136,6 +3173,18 @@ export default function Duel1vs1() {
     if (!connection) return;
     connection.on('YouSurrendered', (data: any) => {
       console.log("[YouSurrendered] Confirmación de rendición:", data);
+      // Blindaje estricto: jamás mostrar pantalla de derrota al ganador si el mensaje llega cruzado
+      if (hasPaidOutRef.current || isGameOverRef.current) {
+        console.warn("[YouSurrendered] Ignorado porque la partida ya fue liquidada/mostrada.");
+        return;
+      }
+      if (
+        (data?.winnerId && connection.connectionId && data.winnerId === connection.connectionId) ||
+        (data?.loserId && connection.connectionId && data.loserId !== connection.connectionId)
+      ) {
+        console.warn("[YouSurrendered] Ignorado: este jugador es el GANADOR, no el perdedor.");
+        return;
+      }
       hasPaidOutRef.current = true;
       isGameOverRef.current = true;
       isProcessingRef.current = false;
