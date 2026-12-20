@@ -34,9 +34,48 @@ export const useSignalR = () => {
     let isMounted = true;
     let hasInitiallyConnected = false;
 
+    const hideRestartBanner = () => {
+      if (typeof document === "undefined") return;
+      const el = document.getElementById("pericon-server-restart-banner");
+      if (el) el.remove();
+    };
+
+    const showRestartBanner = (message?: string) => {
+      if (typeof document === "undefined") return;
+      if (document.getElementById("pericon-server-restart-banner")) return;
+      const banner = document.createElement("div");
+      banner.id = "pericon-server-restart-banner";
+      banner.setAttribute("role", "status");
+      banner.style.cssText = [
+        "position:fixed",
+        "top:12px",
+        "left:50%",
+        "transform:translateX(-50%)",
+        "z-index:99999",
+        "max-width:92vw",
+        "width:max-content",
+        "background:linear-gradient(90deg,#0f172a,#1e293b)",
+        "border:1px solid #f59e0b",
+        "color:#fef3c7",
+        "padding:10px 16px",
+        "border-radius:12px",
+        "box-shadow:0 10px 30px rgba(0,0,0,0.55)",
+        "font-family:system-ui,-apple-system,sans-serif",
+        "font-size:13px",
+        "font-weight:700",
+        "text-align:center",
+        "pointer-events:none",
+      ].join(";");
+      banner.textContent =
+        message ||
+        "Actualizando el servidor... tu partida y monedas están a salvo. Reconectando automáticamente.";
+      document.body.appendChild(banner);
+    };
+
     const notifyConnectionRestored = (connId?: string | null) => {
       const activeId = connId || newConnection.connectionId || "";
       console.log("[SignalR] Notificando restablecimiento global de conexión:", activeId);
+      hideRestartBanner();
       if (typeof window !== "undefined") {
         window.dispatchEvent(
           new CustomEvent("pericon:signalr:restored", {
@@ -75,6 +114,14 @@ export const useSignalR = () => {
       console.log("[SignalR] Reconectado exitosamente. Nuevo ID:", connectionId);
       if (isMounted) setConnection(newConnection);
       notifyConnectionRestored(connectionId);
+    });
+
+    newConnection.on("ServerRestarting", (data?: { message?: string; timestamp?: string }) => {
+      console.warn("[SignalR] Aviso de reinicio controlado del servidor:", data);
+      showRestartBanner(data?.message);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("pericon:server:restarting", { detail: data || {} }));
+      }
     });
 
     newConnection.on("ForceClientRefresh", (data?: { timestamp?: string; reason?: string }) => {
@@ -160,6 +207,7 @@ export const useSignalR = () => {
 
     return () => {
       isMounted = false;
+      hideRestartBanner();
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("focus", handleVisibilityChange);
       newConnection.stop();

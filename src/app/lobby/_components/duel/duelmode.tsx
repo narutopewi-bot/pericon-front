@@ -48,7 +48,7 @@ const Duelmode = ({
             className="bg-red-500 rounded-[12px]"
             onClick={duelToggle}
           >
-            <ArrowLeft size="2x"
+            <ArrowLeft size={28}
               className="text-white" />
           </Button>
         </div>

@@ -89,7 +89,7 @@ const NewDuelmode = ({ onMode, duelToggle, }: any) => {
             size="icon"
             className="bg-red-500 rounded-[12px]"
             onClick={duelToggle}>
-            <ArrowLeft size="2x" className="text-white" />
+            <ArrowLeft size={28} className="text-white" />
           </Button>
         </div>
         <div className="flex flex-col justify-center items-center w-full relative">

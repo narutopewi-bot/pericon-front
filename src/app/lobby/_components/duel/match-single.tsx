@@ -87,7 +87,7 @@ const MatchSingle = ({
       <div className="relative flex flex-row gap-2 px-6 py-4 justify-center">
         <Button onClick={onDismiss} className="bg-[transparent] hover:bg-red-500">
           <div className="flex flex-row items-center">
-            <Circle size="2x" className="text-white mr-1" />
+            <Circle size={28} className="text-white mr-1" />
             <span className={`${fonts.angkor.className} text-white mt-[3px]`}>Cancelar</span>
           </div>
         </Button>
