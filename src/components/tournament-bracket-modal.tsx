@@ -274,7 +274,7 @@ export default function TournamentBracketModal({
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                 <h2 className="text-sm sm:text-xl font-black text-amber-300 uppercase tracking-wide break-words leading-tight">
-                  {t?.name || "Torneo Piloto Casona"}
+                  {t?.name || "Torneo Diario El Pericón"}
                 </h2>
                 {t?.isPrivate && (
                   <span className="flex items-center gap-1 bg-amber-500/20 text-amber-300 text-[10px] font-bold px-2 py-0.5 rounded-full border border-amber-500/40 whitespace-nowrap">
