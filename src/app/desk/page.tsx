@@ -760,22 +760,22 @@ export default function Desk() {
             </span>
           </div>
 
-          {/* Barra de Eventos y Recompensas (Torneo Piloto, Referidos, Racha/Ruleta) */}
+          {/* Barra de Eventos y Recompensas (Torneo Diario, Referidos, Racha/Ruleta) */}
           <div className="grid grid-cols-3 gap-2 w-full pt-3 mb-3 sm:mb-4 select-none">
-            {/* Torneo Piloto con Llaves */}
+            {/* Torneo Diario Abierto con Llaves */}
             <button
               onClick={() => setTournamentOpen(true)}
               className="relative flex flex-col items-center justify-center pt-2.5 pb-2 px-1 rounded-2xl bg-gradient-to-b from-amber-950/80 via-amber-900/60 to-black border-2 border-amber-500/70 hover:border-amber-400 active:scale-95 transition-all shadow-lg shadow-amber-500/20 group cursor-pointer min-w-0"
             >
-              <div className="absolute -top-3 bg-amber-500 text-slate-950 text-[8px] sm:text-[9px] font-black uppercase px-2 py-0.5 rounded-full border border-yellow-200 shadow z-10 whitespace-nowrap">
-                🔒 PILOTO
+              <div className="absolute -top-3 bg-amber-400 text-slate-950 text-[8px] sm:text-[9px] font-black uppercase px-2 py-0.5 rounded-full border border-yellow-200 shadow z-10 whitespace-nowrap">
+                ABIERTO
               </div>
               <div className="text-xl sm:text-2xl mt-1 group-hover:scale-110 transition">🏆</div>
               <span className="text-[10px] sm:text-xs font-black text-amber-300 uppercase tracking-tight truncate w-full px-0.5 mt-0.5 text-center">
                 TORNEO 4P
               </span>
               <span className="text-[8px] sm:text-[9px] text-amber-200/80 font-medium truncate w-full px-0.5 text-center">
-                4 Jugadores
+                4J • 8:00 PM
               </span>
             </button>
 
