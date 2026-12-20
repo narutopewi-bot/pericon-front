@@ -20,6 +20,8 @@ declare global {
       openNotificationSettings?(): void;
       getSentinelDiagnostics?(): string;
       testSentinelAlert?(): void;
+      getFcmToken?(): string;
+      syncFcmToken?(userId: number, username: string, isAdmin: boolean): void;
     };
   }
 }
@@ -195,4 +197,23 @@ export function isNativeBatteryExempt(): boolean {
     } catch (_) {}
   }
   return true;
+}
+
+export function getNativeFcmToken(): string {
+  if (typeof window !== "undefined" && window.AndroidApp?.getFcmToken) {
+    try {
+      return window.AndroidApp.getFcmToken() || "";
+    } catch (_) {}
+  }
+  return "";
+}
+
+export function syncNativeFcmToken(userId: number, username: string, isAdmin: boolean): void {
+  if (typeof window !== "undefined" && window.AndroidApp?.syncFcmToken) {
+    try {
+      window.AndroidApp.syncFcmToken(userId || 0, username || "", Boolean(isAdmin));
+    } catch (e) {
+      console.warn("[NativeBridge] Error invoking syncFcmToken", e);
+    }
+  }
 }
