@@ -1274,31 +1274,35 @@ export default function Duel1vs1() {
       ? `game1vs1_${idGame.current}`
       : (typeof roomName === 'string' ? roomName : 'game1vs1');
 
+    const isNewManager = !vm;
     if (!vm) {
       vm = new WebRTCVoiceManager();
       voiceManagerRef.current = vm;
+    }
 
-      vm.onSpeakingChange = (seatIdx, isSpeaking) => {
-        if (!isSubscribed) return;
-        setSpeakingPeers(prev => ({ ...prev, [seatIdx]: isSpeaking }));
-      };
+    // Re-vincular SIEMPRE los callbacks en cada ejecución del efecto (evita cierre congelado isSubscribed)
+    vm.onSpeakingChange = (seatIdx, isSpeaking) => {
+      if (!isSubscribed) return;
+      setSpeakingPeers(prev => ({ ...prev, [seatIdx]: isSpeaking }));
+    };
 
-      vm.onLocalVolumeChange = (vol) => {
-        if (!isSubscribed) return;
-        setLocalVolume(vol);
-      };
+    vm.onLocalVolumeChange = (vol) => {
+      if (!isSubscribed) return;
+      setLocalVolume(vol);
+    };
 
-      vm.onLocalMuteChange = (muted) => {
-        if (!isSubscribed) return;
-        setIsMicMuted(muted);
-        if (muted) setLocalVolume(0);
-      };
+    vm.onLocalMuteChange = (muted) => {
+      if (!isSubscribed) return;
+      setIsMicMuted(muted);
+      if (muted) setLocalVolume(0);
+    };
 
-      vm.onStateChange = (states) => {
-        if (!isSubscribed) return;
-        setVoicePeerStates({ ...states });
-      };
+    vm.onStateChange = (states) => {
+      if (!isSubscribed) return;
+      setVoicePeerStates({ ...states });
+    };
 
+    if (isNewManager) {
       vm.init(activeVoiceRoom, mySeat, myName, connection).then((hasMic) => {
         if (!isSubscribed) return;
         setIsMicMuted(!hasMic);
