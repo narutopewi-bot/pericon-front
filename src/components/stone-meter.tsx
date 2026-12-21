@@ -1,4 +1,5 @@
 import React from "react";
+import { CircleDot } from "lucide-react";
 
 interface StonesProps {
   stoneone: number;
@@ -41,7 +42,7 @@ const Stone: React.FC<StonesProps> = ({ stoneone, stonetwo, isTumbaOne, isTumbaT
 
         {/* Separador e Ícono de Piedra */}
         <div className="flex items-center gap-1 mx-2 sm:mx-2.5">
-          <span className="text-base sm:text-lg filter drop-shadow">🪨</span>
+          <CircleDot className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 drop-shadow" />
           <span className="text-amber-500/60 font-black text-xs sm:text-sm">:</span>
         </div>
 

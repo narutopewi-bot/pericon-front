@@ -309,6 +309,31 @@ export default function Desk() {
     maxGraceSeconds: number;
     graceRemainingSeconds: number;
   } | null>(null);
+  const [reconnectSecondsLeft, setReconnectSecondsLeft] = useState<number>(0);
+
+  useEffect(() => {
+    if (!activeReconnectMatch?.hasActiveMatch) {
+      setReconnectSecondsLeft(0);
+      return;
+    }
+    let left = Math.min(60, Math.max(0, Number(activeReconnectMatch.graceRemainingSeconds ?? 60)));
+    setReconnectSecondsLeft(left);
+    if (left <= 0) {
+      setActiveReconnectMatch(null);
+      return;
+    }
+    const tick = setInterval(() => {
+      left -= 1;
+      if (left <= 0) {
+        clearInterval(tick);
+        setReconnectSecondsLeft(0);
+        setActiveReconnectMatch(null);
+      } else {
+        setReconnectSecondsLeft(left);
+      }
+    }, 1000);
+    return () => clearInterval(tick);
+  }, [activeReconnectMatch?.gameId, activeReconnectMatch?.graceRemainingSeconds, activeReconnectMatch?.hasActiveMatch]);
 
   const handleDismissAnnouncement = () => {
     if (globalAnnouncement?.id && typeof window !== "undefined") {
@@ -348,7 +373,7 @@ export default function Desk() {
       fetch(`${apiUrl}/api/user/active-match?${qs.toString()}`)
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
-          if (data?.hasActiveMatch && data?.gameId) {
+          if (data?.hasActiveMatch && data?.gameId && Number(data?.graceRemainingSeconds ?? 0) > 0) {
             setActiveReconnectMatch(data);
           } else {
             setActiveReconnectMatch(null);
@@ -668,30 +693,50 @@ export default function Desk() {
         </div>
       )}
 
-      {/* Banner de Reconexión a Partida en Curso (1vs1 / Bot / Torneo) */}
-      {activeReconnectMatch?.hasActiveMatch && (
+      {/* Banner de Reconexión a Partida en Curso (1vs1 / Bot / Torneo - máximo 60s) */}
+      {activeReconnectMatch?.hasActiveMatch && reconnectSecondsLeft > 0 && (
         <div className="w-full px-3 py-2.5 bg-gradient-to-r from-emerald-950 via-emerald-800 to-teal-900 text-white border-b-2 border-emerald-400 shadow-2xl z-40">
           <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
             <div className="text-center sm:text-left">
-              <p className="text-xs sm:text-sm font-black uppercase tracking-wide text-emerald-200">
-                ¡Tienes una partida en curso! {activeReconnectMatch.isInTumba ? '• En Tumba' : ''}
+              <p className="text-xs sm:text-sm font-black uppercase tracking-wide text-emerald-200 flex items-center justify-center sm:justify-start gap-2">
+                <span>¡Tienes una partida en curso! {activeReconnectMatch.isInTumba ? '• En Tumba' : ''}</span>
+                <span className="bg-amber-400 text-slate-950 font-mono text-[10px] sm:text-xs px-2 py-0.5 rounded-full">
+                  {reconnectSecondsLeft}s
+                </span>
               </p>
               <p className="text-[11px] sm:text-xs text-white/90">
                 Vs <strong>{activeReconnectMatch.opponentName}</strong> • Marcador{' '}
                 <strong>{activeReconnectMatch.pointsOwn} - {activeReconnectMatch.pointsOpp}</strong>
                 {activeReconnectMatch.bet > 0 ? ` • Apuesta ${activeReconnectMatch.bet} monedas` : ' • Partida de Torneo'}
-                {activeReconnectMatch.isBotMatch ? ' • Esperándote hasta 3 min' : ''}
+                {` • Expira en ${reconnectSecondsLeft}s`}
               </p>
             </div>
-            <button
-              onClick={() => {
-                const room = encodeURIComponent(activeReconnectMatch.roomName || `sala-reconectar-${activeReconnectMatch.gameId}`);
-                router.push(`/game/${room}?rejoin=${activeReconnectMatch.gameId}&isP1=${activeReconnectMatch.isPlayerOne ? '1' : '0'}`);
-              }}
-              className="w-full sm:w-auto shrink-0 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 text-slate-950 font-black text-xs sm:text-sm px-5 py-2 uppercase tracking-wider shadow-lg active:scale-95 transition cursor-pointer"
-            >
-              Reconectar a la Partida
-            </button>
+            <div className="flex w-full sm:w-auto items-center gap-2 shrink-0">
+              <button
+                onClick={async () => {
+                  const matchToAbandon = activeReconnectMatch;
+                  setActiveReconnectMatch(null);
+                  setReconnectSecondsLeft(0);
+                  if (connection && matchToAbandon?.gameId) {
+                    try {
+                      await safeSignalRInvoke(connection, "AbandonActiveMatch1vs1", matchToAbandon.gameId, matchToAbandon.isPlayerOne);
+                    } catch {}
+                  }
+                }}
+                className="flex-1 sm:flex-initial rounded-xl border border-rose-400/60 bg-rose-950/60 hover:bg-rose-900/80 text-rose-200 font-bold text-xs px-3.5 py-2 uppercase tracking-wider active:scale-95 transition cursor-pointer"
+              >
+                Descartar
+              </button>
+              <button
+                onClick={() => {
+                  const room = encodeURIComponent(activeReconnectMatch.roomName || `sala-reconectar-${activeReconnectMatch.gameId}`);
+                  router.push(`/game/${room}?rejoin=${activeReconnectMatch.gameId}&isP1=${activeReconnectMatch.isPlayerOne ? '1' : '0'}`);
+                }}
+                className="flex-[2] sm:flex-initial rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 text-slate-950 font-black text-xs sm:text-sm px-5 py-2 uppercase tracking-wider shadow-lg active:scale-95 transition cursor-pointer"
+              >
+                Reconectar ({reconnectSecondsLeft}s)
+              </button>
+            </div>
           </div>
         </div>
       )}
