@@ -316,21 +316,21 @@ export default function Desk() {
       setReconnectSecondsLeft(0);
       return;
     }
-    const initial = Math.min(60, Math.max(0, Number(activeReconnectMatch.graceRemainingSeconds ?? 60)));
-    setReconnectSecondsLeft(initial);
-    if (initial <= 0) {
+    let left = Math.min(60, Math.max(0, Number(activeReconnectMatch.graceRemainingSeconds ?? 60)));
+    setReconnectSecondsLeft(left);
+    if (left <= 0) {
       setActiveReconnectMatch(null);
       return;
     }
     const tick = setInterval(() => {
-      setReconnectSecondsLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(tick);
-          setActiveReconnectMatch(null);
-          return 0;
-        }
-        return prev - 1;
-      });
+      left -= 1;
+      if (left <= 0) {
+        clearInterval(tick);
+        setReconnectSecondsLeft(0);
+        setActiveReconnectMatch(null);
+      } else {
+        setReconnectSecondsLeft(left);
+      }
     }, 1000);
     return () => clearInterval(tick);
   }, [activeReconnectMatch?.gameId, activeReconnectMatch?.graceRemainingSeconds, activeReconnectMatch?.hasActiveMatch]);
