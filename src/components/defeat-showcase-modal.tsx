@@ -113,7 +113,7 @@ export default function DefeatShowcaseModal({
           </h1>
           <p className="text-[11px] sm:text-xs font-bold text-red-300/80 tracking-wide">
             {isRunnerUp
-              ? `Gran batalla en la Gran Final de ${displayTourneyName}`
+              ? `Gran batalla en la Gran Final ${/^el\s+/i.test(displayTourneyName) ? `del ${displayTourneyName.replace(/^el\s+/i, '')}` : `de ${displayTourneyName}`}`
               : isSemiFinalLoss
               ? `Buen juego en ${displayTourneyName}. ¡Te esperamos en el próximo!`
               : endReason === "TiempoAgotado" || endReason === "TiempoAgotadoRival" 

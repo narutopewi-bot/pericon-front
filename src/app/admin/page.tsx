@@ -364,6 +364,10 @@ export default function AdminPage() {
   const [botDailyBreakdown, setBotDailyBreakdown] = useState<BotDailyRow[]>([]);
   const [botDailyPage, setBotDailyPage] = useState<number>(1);
   const BOT_DAILY_PAGE_SIZE = 10;
+  const [usersPage, setUsersPage] = useState<number>(1);
+  const [pvpMatchesPage, setPvpMatchesPage] = useState<number>(1);
+  const [botMatchesPage, setBotMatchesPage] = useState<number>(1);
+  const ADMIN_TABLE_PAGE_SIZE = 25;
   const [botDateFilter, setBotDateFilter] = useState<string>("today"); // "today" | "yesterday" | "last7" | "all" | "YYYY-MM-DD"
   const [customBotDate, setCustomBotDate] = useState<string>("");
   const [botSearch, setBotSearch] = useState("");
@@ -4299,7 +4303,11 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
                         </td>
                       </tr>
                     ) : (
-                      filteredUsers.map((u) => {
+                      (() => {
+                        const totalPages = Math.max(1, Math.ceil(filteredUsers.length / ADMIN_TABLE_PAGE_SIZE));
+                        const safePage = Math.min(Math.max(1, usersPage), totalPages);
+                        const pageRows = filteredUsers.slice((safePage - 1) * ADMIN_TABLE_PAGE_SIZE, safePage * ADMIN_TABLE_PAGE_SIZE);
+                        return pageRows.map((u) => {
                         const isGuardian = u.username.toLowerCase() === "guardian";
                         const isVipUser = u.id === 28 || u.id === 44 ||
                           u.username.toLowerCase() === "dianilith" || u.username.toLowerCase() === "bea" ||
@@ -4496,11 +4504,46 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
                             </td>
                           </tr>
                         );
-                      })
+                      });
+                      })()
                     )}
                   </tbody>
                 </table>
               </div>
+              {filteredUsers.length > ADMIN_TABLE_PAGE_SIZE && (() => {
+                const totalPages = Math.max(1, Math.ceil(filteredUsers.length / ADMIN_TABLE_PAGE_SIZE));
+                const safePage = Math.min(Math.max(1, usersPage), totalPages);
+                const startItem = (safePage - 1) * ADMIN_TABLE_PAGE_SIZE + 1;
+                const endItem = Math.min(filteredUsers.length, safePage * ADMIN_TABLE_PAGE_SIZE);
+                return (
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-2 px-4 py-3 border-t border-amber-500/15 text-xs">
+                    <span className="text-amber-200/60">
+                      Mostrando <strong className="text-amber-300">{startItem}–{endItem}</strong> de <strong className="text-amber-300">{filteredUsers.length}</strong> usuarios
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setUsersPage(Math.max(1, safePage - 1))}
+                        disabled={safePage <= 1}
+                        className="px-3 py-1.5 rounded-lg bg-[#24140a] border border-amber-500/30 text-amber-300 font-bold hover:bg-amber-500/20 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                      >
+                        ← Anterior
+                      </button>
+                      <span className="text-amber-200/80 font-mono font-bold px-2">
+                        Página {safePage} de {totalPages}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setUsersPage(Math.min(totalPages, safePage + 1))}
+                        disabled={safePage >= totalPages}
+                        className="px-3 py-1.5 rounded-lg bg-[#24140a] border border-amber-500/30 text-amber-300 font-bold hover:bg-amber-500/20 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                      >
+                        Siguiente →
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
         )}
@@ -5938,7 +5981,11 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
                         </td>
                       </tr>
                     ) : (
-                      filteredPvpMatches.map((m) => {
+                      (() => {
+                        const totalPages = Math.max(1, Math.ceil(filteredPvpMatches.length / ADMIN_TABLE_PAGE_SIZE));
+                        const safePage = Math.min(Math.max(1, pvpMatchesPage), totalPages);
+                        const pageRows = filteredPvpMatches.slice((safePage - 1) * ADMIN_TABLE_PAGE_SIZE, safePage * ADMIN_TABLE_PAGE_SIZE);
+                        return pageRows.map((m) => {
                         const isRefund = m.winnerUsername === "REEMBOLSO" || m.endReason?.toLowerCase().includes("reembolso");
                         const isSalaMatch = !isRefund && (m.houseCommission === m.totalPot || m.endReason?.includes("[SALA"));
                         const q = playerMatchSearch.trim().toLowerCase();
@@ -6039,11 +6086,46 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
                             <td className="p-3.5 text-amber-200/50 text-[11px]">{m.createdAt}</td>
                           </tr>
                         );
-                      })
+                      });
+                      })()
                     )}
                   </tbody>
                 </table>
               </div>
+              {filteredPvpMatches.length > ADMIN_TABLE_PAGE_SIZE && (() => {
+                const totalPages = Math.max(1, Math.ceil(filteredPvpMatches.length / ADMIN_TABLE_PAGE_SIZE));
+                const safePage = Math.min(Math.max(1, pvpMatchesPage), totalPages);
+                const startItem = (safePage - 1) * ADMIN_TABLE_PAGE_SIZE + 1;
+                const endItem = Math.min(filteredPvpMatches.length, safePage * ADMIN_TABLE_PAGE_SIZE);
+                return (
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-2 px-4 py-3 border-t border-amber-500/15 text-xs">
+                    <span className="text-amber-200/60">
+                      Mostrando <strong className="text-amber-300">{startItem}–{endItem}</strong> de <strong className="text-amber-300">{filteredPvpMatches.length}</strong> partidas
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setPvpMatchesPage(Math.max(1, safePage - 1))}
+                        disabled={safePage <= 1}
+                        className="px-3 py-1.5 rounded-lg bg-[#24140a] border border-amber-500/30 text-amber-300 font-bold hover:bg-amber-500/20 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                      >
+                        ← Anterior
+                      </button>
+                      <span className="text-amber-200/80 font-mono font-bold px-2">
+                        Página {safePage} de {totalPages}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setPvpMatchesPage(Math.min(totalPages, safePage + 1))}
+                        disabled={safePage >= totalPages}
+                        className="px-3 py-1.5 rounded-lg bg-[#24140a] border border-amber-500/30 text-amber-300 font-bold hover:bg-amber-500/20 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                      >
+                        Siguiente →
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
         )}
@@ -6838,7 +6920,11 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
                         </td>
                       </tr>
                     ) : (
-                      filteredBotMatches.map((m) => (
+                      (() => {
+                        const totalPages = Math.max(1, Math.ceil(filteredBotMatches.length / ADMIN_TABLE_PAGE_SIZE));
+                        const safePage = Math.min(Math.max(1, botMatchesPage), totalPages);
+                        const pageRows = filteredBotMatches.slice((safePage - 1) * ADMIN_TABLE_PAGE_SIZE, safePage * ADMIN_TABLE_PAGE_SIZE);
+                        return pageRows.map((m) => (
                         <tr key={m.id} className="hover:bg-amber-500/5 transition-colors">
                           <td className="p-3.5 font-mono text-amber-200/50">#{m.id}</td>
                           <td className="p-3.5 font-bold text-white">
@@ -6882,11 +6968,46 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
                           <td className="p-3.5 text-amber-200/70">{m.endReason}</td>
                           <td className="p-3.5 text-amber-200/50 text-[11px]">{m.createdAt}</td>
                         </tr>
-                      ))
+                      ));
+                      })()
                     )}
                   </tbody>
                 </table>
               </div>
+              {filteredBotMatches.length > ADMIN_TABLE_PAGE_SIZE && (() => {
+                const totalPages = Math.max(1, Math.ceil(filteredBotMatches.length / ADMIN_TABLE_PAGE_SIZE));
+                const safePage = Math.min(Math.max(1, botMatchesPage), totalPages);
+                const startItem = (safePage - 1) * ADMIN_TABLE_PAGE_SIZE + 1;
+                const endItem = Math.min(filteredBotMatches.length, safePage * ADMIN_TABLE_PAGE_SIZE);
+                return (
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-2 px-4 py-3 border-t border-amber-500/15 text-xs">
+                    <span className="text-amber-200/60">
+                      Mostrando <strong className="text-amber-300">{startItem}–{endItem}</strong> de <strong className="text-amber-300">{filteredBotMatches.length}</strong> partidas
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setBotMatchesPage(Math.max(1, safePage - 1))}
+                        disabled={safePage <= 1}
+                        className="px-3 py-1.5 rounded-lg bg-[#24140a] border border-amber-500/30 text-amber-300 font-bold hover:bg-amber-500/20 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                      >
+                        ← Anterior
+                      </button>
+                      <span className="text-amber-200/80 font-mono font-bold px-2">
+                        Página {safePage} de {totalPages}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setBotMatchesPage(Math.min(totalPages, safePage + 1))}
+                        disabled={safePage >= totalPages}
+                        className="px-3 py-1.5 rounded-lg bg-[#24140a] border border-amber-500/30 text-amber-300 font-bold hover:bg-amber-500/20 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                      >
+                        Siguiente →
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
         )}

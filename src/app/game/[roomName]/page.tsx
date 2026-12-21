@@ -4436,7 +4436,7 @@ export default function Duel1vs1() {
                               ${selectedCard?.image === card.image && `opacity-50 scale-95`}
                               ${isDealing ? 'animate-in fade-in slide-in-from-bottom-12 zoom-in-75 duration-700' : ''}
                               ${isBlockedByPelao ? 'opacity-30 grayscale filter pointer-events-none cursor-not-allowed scale-95' : ''}
-                              ${isPelaoActive && isTrump ? 'ring-4 ring-amber-400 ring-offset-2 ring-offset-emerald-950 shadow-xl shadow-amber-400/50 scale-105' : ''}
+                              ${isPelaoActive && isTrump ? 'scale-105' : ''}
                               ${!isBlockedByPelao ? 'active:scale-110 active:-translate-y-5 sm:hover:-translate-y-4 sm:hover:scale-105 hover:shadow-2xl transition-all' : ''}
                             `}
                             onClick={() => {
@@ -4455,7 +4455,7 @@ export default function Duel1vs1() {
                               width={72}
                               height={102}
                               alt={`Carta ${index + 1}`}
-                              className='w-[50px] h-[74px] sm:w-[68px] sm:h-[98px] rounded shadow-md object-contain'
+                              className={`w-[50px] h-[74px] sm:w-[68px] sm:h-[98px] rounded shadow-md object-contain ${isPelaoActive && isTrump ? 'ring-4 ring-amber-400 ring-offset-2 ring-offset-emerald-950 shadow-xl shadow-amber-400/50' : ''}`}
                             />
                           </div>
                         );
