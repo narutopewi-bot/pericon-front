@@ -29,6 +29,7 @@ interface Card {
   suit: string
   number: number
   image: string
+  playedBy?: 'player' | 'opp'
 }
 
 interface Oponent {
@@ -399,9 +400,9 @@ export default function Duel() {
                     setOponentCards(2);
                     aiCardsRef.current = aiCardsRef.current.filter(c => c.id !== nmZero);
                     playCardSound();
-                    if (nmZero == cpFour.id) setTableCards([cpSeven, cpFour]);
-                    if (nmZero == cpFive.id) setTableCards([cpSeven, cpFive]);
-                    if (nmZero == cpSix.id) setTableCards([cpSeven, cpSix]);
+                    if (nmZero == cpFour.id) setTableCards([cpSeven, { ...cpFour, playedBy: 'opp' }]);
+                    if (nmZero == cpFive.id) setTableCards([cpSeven, { ...cpFive, playedBy: 'opp' }]);
+                    if (nmZero == cpSix.id) setTableCards([cpSeven, { ...cpSix, playedBy: 'opp' }]);
                     setIsRoundEnding(false);
                     isRoundEndingRef.current = false;
                     isProcessingRef.current = false;
@@ -446,9 +447,9 @@ export default function Duel() {
             setOponentCards(2);
             aiCardsRef.current = aiCardsRef.current.filter(c => c.id !== nmZero);
             playCardSound();
-            if (nmZero == cpFour.id) setTableCards([cpSeven, cpFour]);
-            if (nmZero == cpFive.id) setTableCards([cpSeven, cpFive]);
-            if (nmZero == cpSix.id) setTableCards([cpSeven, cpSix]);
+            if (nmZero == cpFour.id) setTableCards([cpSeven, { ...cpFour, playedBy: 'opp' }]);
+            if (nmZero == cpFive.id) setTableCards([cpSeven, { ...cpFive, playedBy: 'opp' }]);
+            if (nmZero == cpSix.id) setTableCards([cpSeven, { ...cpSix, playedBy: 'opp' }]);
             setIsDealing(false);
             setIsRoundEnding(false);
             isRoundEndingRef.current = false;
@@ -557,14 +558,20 @@ export default function Duel() {
         ) : "Peón de Casona");
         const userId = user?.id || "";
 
-        console.log(`Invocando InitGameSolWithParams (Nivel: ${userLevel}, ID: ${userId})...`);
+        console.log(`Invocando InitGameSolWithParamsAndBet (Nivel: ${userLevel}, ID: ${userId}, Apuesta: ${betAmount})...`);
         try {
-          await connection.invoke("InitGameSolWithParams", userId, userLevel);
+          await connection.invoke("InitGameSolWithParamsAndBet", userId, userLevel, betAmount);
           hasConnected.current = true;
         } catch (callError) {
-          console.warn("Fallo InitGameSolWithParams, usando fallback InitGameSol:", callError);
-          await connection.invoke("InitGameSol");
-          hasConnected.current = true;
+          console.warn("Fallo InitGameSolWithParamsAndBet, usando fallback InitGameSolWithParams:", callError);
+          try {
+            await connection.invoke("InitGameSolWithParams", userId, userLevel);
+            hasConnected.current = true;
+          } catch (fallbackErr) {
+            console.warn("Fallo InitGameSolWithParams, usando fallback InitGameSol:", fallbackErr);
+            await connection.invoke("InitGameSol");
+            hasConnected.current = true;
+          }
         }
       } catch (error) {
         console.error("Error al iniciar el juego en Solitario:", error);
@@ -618,9 +625,9 @@ export default function Duel() {
   
       const currentLife = cpEightRef.current.id !== -1 ? cpEightRef.current : cpEight;
       if (modelo.order == 102) {
-        setTableCards([currentLife, cpOne, cpTwo]);
+        setTableCards([currentLife, { ...cpOne, playedBy: 'player' }, { ...cpTwo, playedBy: 'opp' }]);
       } else {
-        setTableCards([currentLife, cpTwo, cpOne]);
+        setTableCards([currentLife, { ...cpTwo, playedBy: 'opp' }, { ...cpOne, playedBy: 'player' }]);
       } 
 
       // Verificación de La Cogía (puntos se aplican pero alertas se demoran tras la pausa)
@@ -693,7 +700,7 @@ export default function Duel() {
                 playCardSound();
                 // Al colocar la carta en mesa, Pericón tiene una carta menos en mano
                 setOponentCards(Math.max(0, remainingCount - 1));
-                setTableCards([currentLife, cpFour]);
+                setTableCards([currentLife, { ...cpFour, playedBy: 'opp' }]);
                 // Desbloquear al jugador para que pueda responder lanzando su carta
                 isProcessingRef.current = false;
                 setIsProcessingMove(false);
@@ -867,7 +874,7 @@ export default function Duel() {
         if (nextAiCard) {
           aiCardsRef.current = aiCardsRef.current.filter(c => c.id !== nextAiCard.id);
           setOponentCards(prev => Math.max(0, prev - 1));
-          setTableCards([currentLife, nextAiCard]);
+          setTableCards([currentLife, { ...nextAiCard, playedBy: 'opp' }]);
           playCardSound();
         }
         isProcessingRef.current = false;
@@ -1308,6 +1315,8 @@ export default function Duel() {
   };
 
   const endGame = async (x: number) => {
+    setOponentCards(0);
+    setPlayerCards([]);
     const isWinner = x === 1;
     const commission = isWinner ? Math.round(betAmount * 0.10) : 0;
     const netReward = isWinner ? (betAmount - commission) : 0;
@@ -1789,7 +1798,9 @@ export default function Duel() {
                     {/* Cartas lanzadas en la mesa (Máximo 2 cartas enfrentadas con pausa para apreciar) */}
                     <div className='flex flex-row gap-2 sm:gap-3 items-center min-w-[130px] sm:min-w-[170px] justify-center min-h-[85px] sm:min-h-[105px]'>
                       {tableCards && tableCards.slice(1).map((card: any, index: any) => {
-                        const isOpponentCard = (index === 0 && !roundturn) || (index === 1 && roundturn);
+                        const isOpponentCard = card?.playedBy
+                          ? card.playedBy === 'opp'
+                          : ((index === 0 && !roundturn) || (index === 1 && roundturn));
                         return (
                           <div
                             key={`${card.id}-${index}`}
@@ -1932,7 +1943,7 @@ export default function Duel() {
                               ${selectedCard?.image === card.image ? 'opacity-50 scale-95' : ''}
                               ${isDealing ? 'animate-in fade-in slide-in-from-bottom-12 zoom-in-75 duration-700' : ''}
                               ${isBlockedByPelao ? 'opacity-30 grayscale filter pointer-events-none cursor-not-allowed scale-95' : ''}
-                              ${isPelaoActive && isTrump ? 'ring-4 ring-amber-400 ring-offset-2 ring-offset-emerald-950 shadow-xl shadow-amber-400/50 scale-105' : ''}
+                              ${isPelaoActive && isTrump ? 'scale-105 z-20' : ''}
                               ${!isBlockedByPelao ? 'active:scale-110 active:-translate-y-5 sm:hover:-translate-y-4 sm:hover:scale-105 hover:shadow-2xl transition-all' : ''}
                             `}
                             onClick={() => {
@@ -1951,7 +1962,7 @@ export default function Duel() {
                               width={72}
                               height={102}
                               alt={`Carta ${index + 1}`}
-                              className='w-[50px] h-[74px] sm:w-[68px] sm:h-[98px] rounded shadow-md object-contain'
+                              className={`w-[50px] h-[74px] sm:w-[68px] sm:h-[98px] rounded shadow-md object-contain ${isPelaoActive && isTrump ? 'ring-4 ring-amber-400 ring-offset-1 ring-offset-emerald-950 shadow-xl shadow-amber-400/50' : ''}`}
                             />
                           </div>
                         );
@@ -1991,7 +2002,7 @@ export default function Duel() {
                         {currentStake >= 9
                           ? 'Máximo (9)'
                           : lastStakeAskedBy === 'player'
-                            ? 'Rival tiene el quiero'
+                            ? 'Esperando revire'
                             : currentStake === 1
                               ? 'Pedir (3)'
                               : currentStake === 3
