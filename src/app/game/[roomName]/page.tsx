@@ -1349,12 +1349,13 @@ export default function Duel1vs1() {
       }
 
       const isTourneyError = Boolean(data?.isTournament || isTournamentRoom);
+      const isInsufficientCoins = Boolean(data?.isInsufficientCoins);
       Swal.fire({
-        title: isTourneyError ? 'Mesa de Torneo' : 'Sala Llena',
+        title: isInsufficientCoins ? 'Saldo Insuficiente' : (isTourneyError ? 'Mesa de Torneo' : 'Sala Llena'),
         text: data?.message || (isTourneyError
           ? 'Esta partida del torneo aún no inicia o ya concluyó. Revisa la llave para ver tu siguiente cruce.'
           : 'La sala 1 vs 1 ya cuenta con 2 jugadores completos.'),
-        icon: 'info',
+        icon: isInsufficientCoins ? 'warning' : 'info',
         confirmButtonText: isTourneyError ? 'Ver Llave del Torneo' : 'Regresar',
         confirmButtonColor: '#f59e0b',
         background: '#1a0e06',
@@ -1379,7 +1380,7 @@ export default function Duel1vs1() {
       const myName = user?.name && user.name !== 'nulo' ? user.name : 'Jugador';
       const myUserId = user?.id?.toString() || '';
       const myAvatar = user?.avatarUrl || '';
-      const bet = isTournamentRoom ? 0 : 10;
+      const bet = isTournamentRoom ? 0 : 100;
       connection.invoke('JoinRoom1v1', roomName, myName, bet, myUserId, myAvatar).catch((e) => {
         hasJoinedFriendlyRef.current = false;
         console.error('Error en JoinRoom1v1:', e);
@@ -3765,7 +3766,7 @@ export default function Duel1vs1() {
               </div>
               <div className="bg-black/60 border border-amber-500/40 px-3 py-1.5 rounded-xl">
                 <span className="text-[10px] text-slate-400 block font-bold">INSCRIPCIÓN</span>
-                <span className="text-base sm:text-lg font-black text-emerald-400">{typeof roomName === 'string' && roomName.startsWith('sala-torneo-') ? '✅ PAGADA' : '🪙 10'}</span>
+                <span className="text-base sm:text-lg font-black text-emerald-400">{typeof roomName === 'string' && roomName.startsWith('sala-torneo-') ? '✅ PAGADA' : '100 monedas'}</span>
               </div>
             </div>
 

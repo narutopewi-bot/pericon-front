@@ -838,7 +838,7 @@ export default function WalletModal({ isOpen, onClose, userId, coins: propCoins 
           </div>
         </div>
 
-        {/* Bono Diario (10 Monedas) */}
+        {/* Bono Diario del Chivo */}
         <div className="w-full bg-gradient-to-r from-amber-950/70 via-black/60 to-amber-950/70 border border-amber-500/40 rounded-2xl p-2.5 sm:p-3 mb-2 flex items-center justify-between gap-2 shadow">
           <div className="flex items-center gap-2.5">
             <span className="text-2xl">🐐</span>
@@ -846,11 +846,11 @@ export default function WalletModal({ isOpen, onClose, userId, coins: propCoins 
               <div className="flex items-center gap-1.5">
                 <span className="text-xs font-black text-amber-300">Bono Diario del Chivo</span>
                 <span className="text-[10px] bg-amber-500 text-black font-extrabold px-1.5 rounded-full">
-                  +10 🪙
+                  +30 a 150
                 </span>
               </div>
               <span className="text-[10px] text-amber-200/70 block">
-                10 monedas gratis cada 24 horas
+                Cada 24h (requiere 1 partida si tienes 200+ monedas)
               </span>
             </div>
           </div>
