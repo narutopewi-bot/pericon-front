@@ -158,6 +158,10 @@ export default function DailyStreakRouletteModal({
           </div>
         )}
 
+        <p className="mb-3 rounded-xl border border-amber-500/25 bg-amber-950/20 px-3 py-2 text-[11px] text-amber-200/80 leading-snug">
+          Si ya tienes <strong>200+ monedas</strong>, juega al menos <strong>1 partida por monedas</strong> (Solitario o Duelo 1v1) para desbloquear tu cobro diario y la Ruleta del Chivo.
+        </p>
+
         {/* Mensaje de Éxito o Error */}
         {claimedReward && (
           <div className="mb-4 rounded-xl border border-emerald-500/40 bg-emerald-950/20 p-3 text-xs text-emerald-300 font-bold flex items-center gap-2">

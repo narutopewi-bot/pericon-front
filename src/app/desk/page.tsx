@@ -60,8 +60,26 @@ export default function Desk() {
   };
 
   const handleCreatePrivateRoom = () => {
+    if ((dataplayer?.coins ?? 0) < 100) {
+      Swal.fire({
+        title: 'SALDO INSUFICIENTE',
+        text: `Crear una sala privada cuesta 100 monedas (tienes ${dataplayer?.coins ?? 0}). Recarga monedas para crear tu mesa.`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Recargar Monedas',
+        cancelButtonText: 'Cerrar',
+        confirmButtonColor: '#22c55e',
+        cancelButtonColor: '#475569',
+        background: '#090d16',
+        color: '#fff',
+      }).then((r) => {
+        if (r.isConfirmed) setWalletOpen(true);
+      });
+      return;
+    }
+
     Swal.fire({
-      title: 'CREAR SALA AMISTOSA',
+      title: 'CREAR SALA PRIVADA',
       html: `
         <div style="text-align: center; padding: 4px 0;">
           <p style="color: #cbd5e1; font-size: 14px; margin-bottom: 16px;">
@@ -84,7 +102,7 @@ export default function Desk() {
             </button>
           </div>
           <div style="background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.4); border-radius: 12px; padding: 10px; color: #fde68a; font-size: 12px;">
-            🪙 Costo de entrada: <strong>10 monedas</strong> por jugador (tarifa para la casa). ¡Ambas modalidades incluyen micrófono en vivo!
+            Costo de entrada: <strong>100 monedas</strong> por jugador (tarifa para la casa). ¡Ambas modalidades incluyen micrófono en vivo!
           </div>
         </div>
       `,
@@ -105,7 +123,7 @@ export default function Desk() {
             Swal.close();
             const randomCode = Math.floor(1000 + Math.random() * 9000);
             const roomName = `sala-${randomCode}`;
-            router.push(`/game/${roomName}?bet=10&friendly=1&creator=1`);
+            router.push(`/game/${roomName}?bet=100&friendly=1&creator=1`);
           });
         }
         if (btn2v2) {
@@ -113,7 +131,7 @@ export default function Desk() {
             Swal.close();
             const randomCode = Math.floor(1000 + Math.random() * 9000);
             const roomName = `sala-${randomCode}`;
-            router.push(`/game2v2/${roomName}?bet=10&friendly=1&creator=1`);
+            router.push(`/game2v2/${roomName}?bet=100&friendly=1&creator=1`);
           });
         }
       }
@@ -121,20 +139,38 @@ export default function Desk() {
   };
 
   const handleJoinPrivateRoom = () => {
+    if ((dataplayer?.coins ?? 0) < 100) {
+      Swal.fire({
+        title: 'SALDO INSUFICIENTE',
+        text: `Unirte a una sala privada cuesta 100 monedas (tienes ${dataplayer?.coins ?? 0}). Recarga monedas para ingresar.`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Recargar Monedas',
+        cancelButtonText: 'Cerrar',
+        confirmButtonColor: '#22c55e',
+        cancelButtonColor: '#475569',
+        background: '#15091e',
+        color: '#fff',
+      }).then((r) => {
+        if (r.isConfirmed) setWalletOpen(true);
+      });
+      return;
+    }
+
     Swal.fire({
-      title: 'UNIRSE A SALA AMISTOSA',
+      title: 'UNIRSE A SALA PRIVADA',
       html: `
         <div style="text-align: center; padding: 6px 0;">
           <p style="color: #cbd5e1; font-size: 13px; margin-bottom: 12px;">
             Ingresa el código que te compartió tu amigo (ej: <strong>SALA-4821</strong> o <strong>4821</strong>) o pega el enlace completo.<br/>
-            <span style="color: #facc15; font-weight: bold;">Tarifa de entrada: 10 monedas</span>
+            <span style="color: #facc15; font-weight: bold;">Tarifa de entrada: 100 monedas</span>
           </p>
           <input id="swal-room-code" type="text" placeholder="Ej: SALA-4821 o pega el link" style="width: 85%; background:#0f172a; border:1px solid #a855f7; border-radius:10px; padding:10px 14px; color:#e9d5ff; font-size:14px; font-weight:bold; text-align:center;" />
         </div>
       `,
       icon: 'info',
       showCancelButton: true,
-      confirmButtonText: 'Entrar a la Sala (10 🪙)',
+      confirmButtonText: 'Entrar a la Sala (100 monedas)',
       cancelButtonText: 'Cancelar',
       confirmButtonColor: '#9333ea',
       cancelButtonColor: '#475569',
@@ -160,12 +196,12 @@ export default function Desk() {
         if (inputVal.includes('/game2v2/')) {
           const afterSlash = inputVal.split('/game2v2/')[1];
           targetRoom = afterSlash.split('?')[0];
-          router.push(`/game2v2/${targetRoom}?bet=10&friendly=1`);
+          router.push(`/game2v2/${targetRoom}?bet=100&friendly=1`);
           return;
         } else if (inputVal.includes('/game/')) {
           const afterSlash = inputVal.split('/game/')[1];
           targetRoom = afterSlash.split('?')[0];
-          router.push(`/game/${targetRoom}?bet=10&friendly=1`);
+          router.push(`/game/${targetRoom}?bet=100&friendly=1`);
           return;
         }
 
@@ -180,10 +216,10 @@ export default function Desk() {
             const info: any = await connection.invoke('GetRoomInfo', targetRoom);
             if (info && info.exists) {
               if (info.mode === '1v1') {
-                router.push(`/game/${targetRoom}?bet=10&friendly=1`);
+                router.push(`/game/${targetRoom}?bet=100&friendly=1`);
                 return;
               } else if (info.mode === '2v2') {
-                router.push(`/game2v2/${targetRoom}?bet=10&friendly=1`);
+                router.push(`/game2v2/${targetRoom}?bet=100&friendly=1`);
                 return;
               }
             }
@@ -205,9 +241,9 @@ export default function Desk() {
           color: '#fff',
         }).then((choice) => {
           if (choice.isConfirmed) {
-            router.push(`/game/${targetRoom}?bet=10&friendly=1`);
+            router.push(`/game/${targetRoom}?bet=100&friendly=1`);
           } else if (choice.isDenied) {
-            router.push(`/game2v2/${targetRoom}?bet=10&friendly=1`);
+            router.push(`/game2v2/${targetRoom}?bet=100&friendly=1`);
           }
         });
       }

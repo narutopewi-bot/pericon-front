@@ -170,7 +170,7 @@ export default function GameTwoVsTwo() {
 
   const isFriendlyRoom = searchParams.get('friendly') === '1' ||
     (searchParams.get('match') !== 'auto' && !roomName.toLowerCase().startsWith('match-'));
-  const initialBet = isFriendlyRoom ? 10 : parseInt(searchParams.get('bet') || '200', 10);
+  const initialBet = isFriendlyRoom ? 100 : Math.max(100, parseInt(searchParams.get('bet') || '200', 10));
   const [betAmount, setBetAmount] = useState<number>(initialBet);
 
   // Estado de Sala Multijugador (4 personas reales)
@@ -488,10 +488,10 @@ export default function GameTwoVsTwo() {
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('focus', handleVisibilityChange);
 
-    // Evento: Sala llena
-    connection.on('RoomFull2v2', (data: { message: string }) => {
+    // Evento: Sala llena o saldo insuficiente
+    connection.on('RoomFull2v2', (data: { message: string; isInsufficientCoins?: boolean }) => {
       Swal.fire({
-        title: 'Mesa Llena',
+        title: data?.isInsufficientCoins ? 'Saldo Insuficiente' : 'Mesa Llena',
         text: data?.message || 'La mesa 2 vs 2 ya cuenta con los 4 jugadores completos.',
         icon: 'info',
         confirmButtonText: 'Regresar',
@@ -1794,10 +1794,10 @@ export default function GameTwoVsTwo() {
   const handleGameOver = (isPlayerTeamWinner: boolean) => {
     if (isGameOverRef.current) return;
     isGameOverRef.current = true;
-    // 1. CASO SALA AMISTOSA CREADA:
-    // Tarifa de 10 monedas por entrar/jugar (para la casa). El ganador no se gana nada de pozo de monedas.
+    // 1. CASO SALA PRIVADA CREADA:
+    // Tarifa de 100 monedas por entrar/jugar (para la casa). El ganador no se gana nada de pozo de monedas.
     if (isFriendlyRoom) {
-      const roomFee = 10;
+      const roomFee = 100;
       let storedUser: any = null;
       if (typeof window !== 'undefined') {
         try {
@@ -1833,7 +1833,7 @@ export default function GameTwoVsTwo() {
                   </div>
                   <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
                     <span style="color: #cbd5e1;">🏛️ Tarifa de sala (para la casa):</span>
-                    <span style="font-weight: bold; color: #fb923c;">10 monedas</span>
+                    <span style="font-weight: bold; color: #fb923c;">100 monedas</span>
                   </div>
                   <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
                     <span style="color: #cbd5e1;">🏅 Récord personal:</span>
@@ -1884,7 +1884,7 @@ export default function GameTwoVsTwo() {
                 <div style="background: rgba(0,0,0,0.45); border-radius: 12px; padding: 10px 14px; border: 1px solid rgba(255,255,255,0.15);">
                   <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
                     <span style="color: #cbd5e1;">🏛️ Tarifa de sala (para la casa):</span>
-                    <span style="font-weight: bold; color: #fb923c;">10 monedas</span>
+                    <span style="font-weight: bold; color: #fb923c;">100 monedas</span>
                   </div>
                   <hr style="border: 0; border-top: 1px solid rgba(255,255,255,0.15); margin: 8px 0;" />
                   <div style="display: flex; justify-content: space-between; font-size: 14px;">
