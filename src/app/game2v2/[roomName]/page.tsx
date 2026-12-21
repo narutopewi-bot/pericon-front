@@ -850,31 +850,35 @@ export default function GameTwoVsTwo() {
 
     const myName = userRef.current?.name && userRef.current.name !== 'nulo' ? userRef.current.name : `Jugador ${mySeatIndex + 1}`;
 
+    const isNewManager = !vm;
     if (!vm) {
       vm = new WebRTCVoiceManager();
       voiceManagerRef.current = vm;
+    }
 
-      vm.onSpeakingChange = (seatIdx, isSpeaking) => {
-        if (!isSubscribed) return;
-        setSpeakingPeers(prev => ({ ...prev, [seatIdx]: isSpeaking }));
-      };
+    // Re-vincular SIEMPRE los callbacks en cada ejecución del efecto (evita cierre congelado isSubscribed tras reconexión o StrictMode)
+    vm.onSpeakingChange = (seatIdx, isSpeaking) => {
+      if (!isSubscribed) return;
+      setSpeakingPeers(prev => ({ ...prev, [seatIdx]: isSpeaking }));
+    };
 
-      vm.onLocalVolumeChange = (vol) => {
-        if (!isSubscribed) return;
-        setLocalVolume(vol);
-      };
+    vm.onLocalVolumeChange = (vol) => {
+      if (!isSubscribed) return;
+      setLocalVolume(vol);
+    };
 
-      vm.onLocalMuteChange = (muted) => {
-        if (!isSubscribed) return;
-        setIsMicMuted(muted);
-        if (muted) setLocalVolume(0);
-      };
+    vm.onLocalMuteChange = (muted) => {
+      if (!isSubscribed) return;
+      setIsMicMuted(muted);
+      if (muted) setLocalVolume(0);
+    };
 
-      vm.onStateChange = (states) => {
-        if (!isSubscribed) return;
-        setVoicePeerStates({ ...states });
-      };
+    vm.onStateChange = (states) => {
+      if (!isSubscribed) return;
+      setVoicePeerStates({ ...states });
+    };
 
+    if (isNewManager) {
       vm.init(roomName, mySeatIndex, myName, connection).then((hasMic) => {
         if (!isSubscribed) return;
         setIsMicMuted(!hasMic);
@@ -1760,65 +1764,51 @@ export default function GameTwoVsTwo() {
     }
   };
 
-  // Fin de la partida
+  // Escuchar liquidación autoritativa del servidor 2 vs 2 (ProcessMatchPayout2v2Static)
+  useEffect(() => {
+    if (!connection) return;
+    const onPayout2v2 = (data: any) => {
+      if (!data) return;
+      try {
+        const storedStr = typeof window !== 'undefined' ? localStorage.getItem("pericon_user") : null;
+        if (storedStr) {
+          const userObj = JSON.parse(storedStr);
+          if (typeof data.newBalance === 'number') userObj.coins = data.newBalance;
+          if (typeof data.newWins === 'number') userObj.wins = data.newWins;
+          if (typeof data.newLosses === 'number') userObj.losses = data.newLosses;
+          if (data.level) userObj.level = data.level;
+          localStorage.setItem("pericon_user", JSON.stringify(userObj));
+          dispatch(setGamePlayer(userObj));
+        }
+      } catch (e) {
+        console.error("[MatchFinishedPayout 2v2] Error sincronizando saldo:", e);
+      }
+    };
+    connection.on('MatchFinishedPayout', onPayout2v2);
+    return () => {
+      connection.off('MatchFinishedPayout', onPayout2v2);
+    };
+  }, [connection, dispatch]);
+
+  // Fin de la partida (la liquidación real en BD se ejecuta autoritativamente en el servidor vía ProcessMatchPayout2v2Static)
   const handleGameOver = (isPlayerTeamWinner: boolean) => {
+    if (isGameOverRef.current) return;
+    isGameOverRef.current = true;
     // 1. CASO SALA AMISTOSA CREADA:
     // Tarifa de 10 monedas por entrar/jugar (para la casa). El ganador no se gana nada de pozo de monedas.
     if (isFriendlyRoom) {
       const roomFee = 10;
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "https://pericon-api-production.up.railway.app";
-      let currentUserId = user?.id ? parseInt(user.id.toString(), 10) : 0;
       let storedUser: any = null;
       if (typeof window !== 'undefined') {
         try {
           const storedStr = localStorage.getItem("pericon_user");
-          if (storedStr) {
-            storedUser = JSON.parse(storedStr);
-            if ((!currentUserId || isNaN(currentUserId)) && storedUser.id) {
-              currentUserId = parseInt(storedUser.id.toString(), 10);
-            }
-          }
+          if (storedStr) storedUser = JSON.parse(storedStr);
         } catch {}
       }
 
       const currentCoins = user?.coins ?? storedUser?.coins ?? 1000;
       const estimatedNewCoins = Math.max(0, currentCoins - roomFee);
 
-      dispatch(setGamePlayer({
-        ...user,
-        coins: estimatedNewCoins,
-        wins: isPlayerTeamWinner ? (user?.wins || 0) + 1 : (user?.wins || 0),
-        losses: !isPlayerTeamWinner ? (user?.losses || 0) + 1 : (user?.losses || 0)
-      }));
-
-      if (currentUserId > 0) {
-        fetch(`${apiUrl}/api/user/record-match`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            userId: currentUserId,
-            won: isPlayerTeamWinner,
-            coinsChange: -roomFee
-          })
-        })
-        .then(res => res.ok ? res.json() : null)
-        .then(data => {
-          if (data && typeof window !== 'undefined' && storedUser) {
-            storedUser.coins = data.coins;
-            storedUser.wins = data.wins;
-            storedUser.losses = data.losses;
-            localStorage.setItem("pericon_user", JSON.stringify(storedUser));
-          }
-        })
-        .catch(err => console.error("Error al registrar amistoso 2v2:", err));
-      } else if (typeof window !== 'undefined' && storedUser) {
-        storedUser.coins = estimatedNewCoins;
-        if (isPlayerTeamWinner) storedUser.wins = (storedUser.wins || 0) + 1;
-        else storedUser.losses = (storedUser.losses || 0) + 1;
-        localStorage.setItem("pericon_user", JSON.stringify(storedUser));
-      }
-
-      isGameOverRef.current = true;
       if (isPlayerTeamWinner) {
         vibrateDevice('winMatch');
         playSynthSound('win');
@@ -1924,69 +1914,24 @@ export default function GameTwoVsTwo() {
       return;
     }
 
-    // 2. CASO 2 VS 2 COMPETITIVO (SIN CREAR SALA / EMPAREJAMIENTO AUTOMÁTICO):
+    // 2. CASO 2 VS 2 COMPETITIVO (comisión oficial del 10%, liquidado autoritativamente en el servidor):
     const totalPot = betAmount * 4;
-    const houseCommission = Math.floor(totalPot * 0.20);
+    const houseCommission = Math.round(totalPot * 0.10);
     const teamPrize = totalPot - houseCommission;
     const myShare = Math.floor(teamPrize / 2);
     const netCoinsChange = isPlayerTeamWinner ? (myShare - betAmount) : -betAmount;
 
-    // Obtener el ID del usuario actual
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || "https://pericon-api-production.up.railway.app";
-    let currentUserId = user?.id ? parseInt(user.id.toString(), 10) : 0;
     let storedUser: any = null;
     if (typeof window !== 'undefined') {
       try {
         const storedStr = localStorage.getItem("pericon_user");
-        if (storedStr) {
-          storedUser = JSON.parse(storedStr);
-          if ((!currentUserId || isNaN(currentUserId)) && storedUser.id) {
-            currentUserId = parseInt(storedUser.id.toString(), 10);
-          }
-        }
+        if (storedStr) storedUser = JSON.parse(storedStr);
       } catch {}
     }
 
     const currentCoins = user?.coins ?? storedUser?.coins ?? 1000;
     const estimatedNewCoins = Math.max(0, currentCoins + netCoinsChange);
 
-    // Actualizar Redux
-    dispatch(setGamePlayer({
-      ...user,
-      coins: estimatedNewCoins,
-      wins: isPlayerTeamWinner ? (user?.wins || 0) + 1 : (user?.wins || 0),
-      losses: !isPlayerTeamWinner ? (user?.losses || 0) + 1 : (user?.losses || 0)
-    }));
-
-    // Registrar resultado en la Base de Datos en Supabase
-    if (currentUserId > 0) {
-      fetch(`${apiUrl}/api/user/record-match`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: currentUserId,
-          won: isPlayerTeamWinner,
-          coinsChange: netCoinsChange
-        })
-      })
-      .then(res => res.ok ? res.json() : null)
-      .then(data => {
-        if (data && typeof window !== 'undefined' && storedUser) {
-          storedUser.coins = data.coins;
-          storedUser.wins = data.wins;
-          storedUser.losses = data.losses;
-          localStorage.setItem("pericon_user", JSON.stringify(storedUser));
-        }
-      })
-      .catch(err => console.error("Error al registrar partida 2v2 en base de datos:", err));
-    } else if (typeof window !== 'undefined' && storedUser) {
-      storedUser.coins = estimatedNewCoins;
-      if (isPlayerTeamWinner) storedUser.wins = (storedUser.wins || 0) + 1;
-      else storedUser.losses = (storedUser.losses || 0) + 1;
-      localStorage.setItem("pericon_user", JSON.stringify(storedUser));
-    }
-
-    isGameOverRef.current = true;
     if (isPlayerTeamWinner) {
       vibrateDevice('winMatch');
       playSynthSound('win');

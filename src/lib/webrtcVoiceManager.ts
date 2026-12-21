@@ -100,7 +100,7 @@ export class WebRTCVoiceManager {
     if (typeof window === 'undefined') return null;
     try {
       const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-      if (!this.audioContext && AudioCtx) {
+      if ((!this.audioContext || this.audioContext.state === 'closed') && AudioCtx) {
         this.audioContext = new AudioCtx();
       }
       return this.audioContext;
@@ -324,6 +324,15 @@ export class WebRTCVoiceManager {
       this.pcmProcessor.onaudioprocess = (e) => {
         if (this.isMuted || !this.isSpeaking || !this.connection || !this.roomName) return;
 
+        // Si TODOS los peers activos en la mesa ya tienen WebRTC P2P conectado, ahorrar ancho de banda SignalR
+        if (this.peerConnections.size > 0) {
+          let allConnected = true;
+          this.peerConnections.forEach((pc) => {
+            if (pc.connectionState !== 'connected') allConnected = false;
+          });
+          if (allConnected) return;
+        }
+
         const input = e.inputBuffer.getChannelData(0);
         const len = input.length;
         const int16 = new Int16Array(len);
@@ -339,9 +348,10 @@ export class WebRTCVoiceManager {
           const sub = uint8.subarray(i, i + chunkSize);
           binary += String.fromCharCode.apply(null, sub as any);
         }
-        const base64 = btoa(binary);
+        const sr = audioCtx.sampleRate || 48000;
+        const payload = `SR:${sr}|${btoa(binary)}`;
 
-        this.connection.invoke('SendVoiceChunk2v2', this.roomName, this.mySeatIndex, -1, base64).catch(() => {});
+        this.connection.invoke('SendVoiceChunk2v2', this.roomName, this.mySeatIndex, -1, payload).catch(() => {});
       };
 
       this.pcmSource.connect(this.pcmProcessor);
@@ -424,7 +434,20 @@ export class WebRTCVoiceManager {
         audioCtx.resume().catch(() => {});
       }
 
-      const binaryStr = atob(base64Data);
+      let senderSampleRate = audioCtx.sampleRate;
+      let rawB64 = base64Data;
+      if (base64Data.startsWith('SR:')) {
+        const sep = base64Data.indexOf('|');
+        if (sep > 3) {
+          const parsedSr = parseInt(base64Data.slice(3, sep), 10);
+          if (!isNaN(parsedSr) && parsedSr >= 8000 && parsedSr <= 96000) {
+            senderSampleRate = parsedSr;
+          }
+          rawB64 = base64Data.slice(sep + 1);
+        }
+      }
+
+      const binaryStr = atob(rawB64);
       const len = binaryStr.length;
       const bytes = new Uint8Array(len);
       for (let i = 0; i < len; i++) {
@@ -438,7 +461,7 @@ export class WebRTCVoiceManager {
         float32[i] = int16[i] / 32768.0;
       }
 
-      const audioBuffer = audioCtx.createBuffer(1, sampleCount, audioCtx.sampleRate);
+      const audioBuffer = audioCtx.createBuffer(1, sampleCount, senderSampleRate);
       audioBuffer.getChannelData(0).set(float32);
 
       const source = audioCtx.createBufferSource();
@@ -450,8 +473,9 @@ export class WebRTCVoiceManager {
       gain.connect(audioCtx.destination);
 
       const now = audioCtx.currentTime;
-      const nextTime = this.nextChunkPlayTimes.get(fromSeat) || now;
-      const startTime = Math.max(now, nextTime);
+      const prevNext = this.nextChunkPlayTimes.get(fromSeat) || now;
+      // Limitar acumulación de latencia (jitter cap 350ms) para evitar retardos crecientes en voz
+      const startTime = (prevNext - now > 0.35) ? (now + 0.04) : Math.max(now, prevNext);
       source.start(startTime);
       this.nextChunkPlayTimes.set(fromSeat, startTime + audioBuffer.duration);
     } catch (err) {}
@@ -481,6 +505,9 @@ export class WebRTCVoiceManager {
         try { pc.close(); } catch (e) {}
         this.peerConnections.delete(targetSeatIndex);
         pc = undefined;
+      } else if (pc.connectionState === 'disconnected') {
+        try { (pc as any).restartIce?.(); } catch (e) {}
+        return;
       } else {
         return;
       }
@@ -895,6 +922,7 @@ export class WebRTCVoiceManager {
   }
 
   public destroy() {
+    this.stopEchoTest();
     if (typeof window !== 'undefined') {
       window.removeEventListener('click', this.boundInteractionHandler);
       window.removeEventListener('touchstart', this.boundInteractionHandler);

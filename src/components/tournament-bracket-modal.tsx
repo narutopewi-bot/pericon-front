@@ -194,7 +194,7 @@ export default function TournamentBracketModal({
       setErrorMsg('');
       setSuccessMsg('');
       const adminToken = typeof window !== 'undefined' ? (sessionStorage.getItem('guardian_admin_token') || localStorage.getItem('guardian_admin_token') || '') : '';
-      const res = await fetch(`${apiUrl}/api/tournaments/reset-pilot?key=PERICON2026`, {
+      const res = await fetch(`${apiUrl}/api/tournaments/reset-pilot`, {
         method: 'POST',
         headers: adminToken ? { 'X-Admin-Token': adminToken } : undefined
       });
