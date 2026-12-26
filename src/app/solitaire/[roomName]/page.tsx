@@ -488,7 +488,7 @@ export default function Duel() {
           setTimeout(() => {
             if (!hasAiAskedThisHand.current && currentStakeRef.current === 1 && aiCardsRef.current.length === 3) {
               const challengeProb = isBeginner ? 0.30 : 0.75;
-              const minStakeScore = isBeginner ? 28 : 20; // Para novatos solo reta con cartas supremas (Gollero, Perica, Perico)
+              const minStakeScore = isBeginner ? 28 : 20; // Para novatos solo reta con cartas supremas (El Goyero, El Cuatro, El Cinco)
               const currentLife = cpEightRef.current.id !== -1 ? cpEightRef.current : cpEight;
               const hasMonsterTrump = aiCardsRef.current.some(c => getAiCardPower(c.id, currentLife.id) >= minStakeScore);
 
@@ -909,19 +909,19 @@ export default function Duel() {
   // Poder de triunfo de cartas según las reglas del Pericón (espejo del servidor)
   const getAiCardPower = (cardId: number, lifeId: number): number => {
     if (cardId < 0 || lifeId < 0) return 0;
-    if (cardId === 4) return 30;  // 5 de Oro (Perico - triunfo supremo)
-    if (cardId === 33) return 29; // 4 de Bastos (Perica)
-    if (cardId === 38) return 27; // 11 de Bastos
-    if (cardId === 0) return 26;  // 1 de Oro
-    if (cardId === 7) return 25;  // 10 de Oro
+    if (cardId === 4) return 30;  // 5 de Oros (El Cinco - triunfo supremo)
+    if (cardId === 33) return 29; // 4 de Bastos (El Cuatro)
+    if (cardId === 38) return 27; // 11 de Bastos (El Perico)
+    if (cardId === 0) return 26;  // 1 de Oros (La Hueva)
+    if (cardId === 7) return 25;  // 10 de Oros (La Cagalera)
 
     const lifeSuit = Math.floor(lifeId / 10);
     const cardSuit = Math.floor(cardId / 10);
     const face = NumCard(cardId);
 
     if (cardSuit === lifeSuit) {
-      if (face === 3) return 28; // El Gollero (3 de vida)
-      if (face === 2) return 24; // 2 de vida
+      if (face === 3) return 28; // El Goyero (3 de vida)
+      if (face === 2) return 24; // La Malilla (2 de vida)
       if (face === 12) return 22; // Rey de vida
       if (face === 11) return 21; // Caballo de vida
       if (face === 10) return 20; // Sota de vida

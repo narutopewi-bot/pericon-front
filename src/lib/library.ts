@@ -209,13 +209,13 @@ export const Baraja = (x : number, y: number) : Card => {
 
 /**
  * Determina si una carta es Triunfo según las reglas del Pericón y la carta de la Vida:
- * - Triunfos universales fijos:
- *   - 4: 5 de Oro (Perico)
- *   - 33: 4 de Basto (Perica)
- *   - 38: 11 de Basto
- *   - 0: 1 de Oro
- *   - 7: 10 de Oro
- * - Cualquier carta del mismo palo de la Vida
+ * - Triunfos universales fijos (nombres oficiales):
+ *   - 4: 5 de Oros (El Cinco — poder 30)
+ *   - 33: 4 de Bastos (El Cuatro — poder 29)
+ *   - 38: 11 de Bastos (El Perico — poder 27)
+ *   - 0: 1 de Oros (La Hueva — poder 26)
+ *   - 7: 10 de Oros (La Cagalera — poder 25)
+ * - Del palo de la Vida: 3 (El Goyero — poder 28), 2 (La Malilla — poder 24) y demás cartas del palo
  */
 export const isTrumpCard = (cardId: number, lifeCardId: number): boolean => {
     if (cardId < 0 || lifeCardId < 0) return false;
