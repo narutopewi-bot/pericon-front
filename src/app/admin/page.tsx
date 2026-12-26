@@ -2124,31 +2124,32 @@ export default function AdminPage() {
       }
 
       const hasWa = Boolean(data.waUrl);
+      const waButtonHtml = hasWa
+        ? `<a href="${data.waUrl}" target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;justify-content:center;gap:8px;margin-top:12px;padding:12px 16px;background:#25D366;color:#052e16;font-weight:900;font-size:14px;border-radius:12px;text-decoration:none;box-shadow:0 4px 12px rgba(37,211,102,0.35);">📲 ABRIR WHATSAPP Y ENVIAR INVITACIÓN</a>`
+        : `<p style="margin-top:10px;color:#fca5a5;font-weight:700;">Este usuario no tiene teléfono registrado. Copia el mensaje de arriba y envíalo manualmente.</p>`;
+
       const result = await Swal.fire({
-        title: "Invitación Creada (Pendiente de Aprobación)",
+        title: "Invitación Creada — Envía por WhatsApp",
         html: `
           <div style="text-align:left;font-size:12.5px;color:#e2e8f0;">
             <p style="margin-bottom:8px;color:#86efac;">${data.message}</p>
-            <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:10px;white-space:pre-wrap;font-size:12px;color:#f8fafc;max-height:180px;overflow-y:auto;">${(data.suggestedMessage || "").replace(/</g, "&lt;")}</div>
-            ${!hasWa ? '<p style="margin-top:8px;color:#fca5a5;">Este usuario no tiene teléfono registrado. Puedes copiar el mensaje manualmente.</p>' : `<p style="margin-top:8px;color:#fde68a;">WhatsApp destino: <strong>${data.phoneNumber}</strong></p>`}
+            <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:10px;white-space:pre-wrap;font-size:12px;color:#f8fafc;max-height:170px;overflow-y:auto;">${(data.suggestedMessage || "").replace(/</g, "&lt;")}</div>
+            ${hasWa ? `<p style="margin-top:8px;color:#fde68a;font-size:12px;">WhatsApp destino: <strong>${data.phoneNumber}</strong></p>` : ""}
+            ${waButtonHtml}
           </div>
         `,
         icon: "success",
-        showDenyButton: true,
+        showConfirmButton: true,
         showCancelButton: true,
-        confirmButtonText: hasWa ? "Enviar por WhatsApp" : "Copiar Mensaje",
-        denyButtonText: hasWa ? "Copiar Mensaje" : "Cerrar",
+        confirmButtonText: "Copiar Mensaje",
         cancelButtonText: "Cerrar",
-        confirmButtonColor: hasWa ? "#25D366" : "#f59e0b",
-        denyButtonColor: "#3b82f6",
+        confirmButtonColor: "#3b82f6",
         cancelButtonColor: "#475569",
         background: "#1a0e06",
         color: "#fff",
       });
 
-      if (result.isConfirmed && hasWa) {
-        window.open(data.waUrl, "_blank", "noopener,noreferrer");
-      } else if ((result.isConfirmed && !hasWa) || (result.isDenied && hasWa)) {
+      if (result.isConfirmed) {
         try {
           await navigator.clipboard.writeText(data.suggestedMessage || "");
         } catch {}
