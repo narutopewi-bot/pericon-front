@@ -133,7 +133,7 @@ export default function PericonTutorialModal({
       tag: "Jugada Maestra",
       title: "¡La Cogía! (+3 piedras directas)",
       dialogue:
-        "¡Cuidado con esta trampa clásica! Si en una baza se cruzan el 10 de Oro y el As de Oro entre rivales —ya sea que mates el 10 con el As o que salgas con el As y obligues al contrario a soltar su 10 por pelado—, ¡se canta 'La Cogía'! Quien jugó el As de Oro se lleva 3 piedras automáticas.",
+        "¡Cuidado con esta trampa clásica! Si en una baza se cruzan el 10 de Oro (La Cagalera) y el 1 de Oro (La Hueva) entre rivales —ya sea que mates la Cagalera con la Hueva o que salgas con la Hueva y obligues al contrario a soltar su Cagalera por pelado—, ¡se canta 'La Cogía'! Quien jugó el 1 de Oro (La Hueva) se lleva 3 piedras automáticas.",
       visual: (
         <div className="flex flex-col items-center gap-2">
           <div className="flex items-center gap-3">
@@ -142,15 +142,15 @@ export default function PericonTutorialModal({
               <div className="border border-rose-400/50 rounded-lg p-0.5 bg-black/40 shadow">
                 <Image src="/cards/10_gold.png" width={60} height={85} alt="10 de Oro" className="rounded" />
               </div>
-              <span className="text-[10px] text-amber-200 font-bold block mt-1">10 de Oro (Sota)</span>
+              <span className="text-[10px] text-amber-200 font-bold block mt-1">10 de Oro (La Cagalera)</span>
             </div>
             <div className="text-amber-400 font-black text-2xl animate-pulse">⚡</div>
             <div className="text-center relative">
               <span className="text-[10px] text-emerald-300 block mb-1 font-bold">¡Tú lo matas con!</span>
               <div className="ring-2 ring-amber-400 rounded-lg p-0.5 bg-amber-950/60 shadow-lg shadow-amber-500/30">
-                <Image src="/cards/1_gold.png" width={60} height={85} alt="As de Oro" className="rounded" />
+                <Image src="/cards/1_gold.png" width={60} height={85} alt="1 de Oro" className="rounded" />
               </div>
-              <span className="text-[10px] text-amber-300 font-black block mt-1">As de Oro (1 de Oro)</span>
+              <span className="text-[10px] text-amber-300 font-black block mt-1">1 de Oro (La Hueva)</span>
             </div>
           </div>
           <div className="bg-gradient-to-r from-red-600 to-amber-600 text-white font-extrabold text-xs px-3 py-1 rounded-full shadow border border-yellow-300 mt-1 animate-pulse">

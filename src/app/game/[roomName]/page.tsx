@@ -1513,19 +1513,27 @@ export default function Duel1vs1() {
           switchturn.current = false;
         } else {
           if (leadSocket) playeropp.current = leadSocket;
-          if (!isNaN(leadCardId) && leadCardId >= 0) {
-            const oppCard: Card = { ...Baraja(leadCardId, 0), playedBy: 'opp' };
-            cpoppRef.current = oppCard;
-            if (tableCardsRef.current.length < 3 && trickWinnerRef.current === null) {
-              setTableCards([cpEightRef.current, oppCard]);
+          const oppCardAlreadyInHand = !isNaN(leadCardId) && leadCardId >= 0 && (
+            playerCardsRef.current.some(c => c.id === leadCardId) ||
+            cpEightRef.current.id === leadCardId
+          );
+          if (oppCardAlreadyInHand) {
+            console.warn(`[AntiDuplicate][GameStateSync1vs1] Descartando carta del rival ${leadCardId} porque ya está en mano o es La Vida.`);
+          } else {
+            if (!isNaN(leadCardId) && leadCardId >= 0) {
+              const oppCard: Card = { ...Baraja(leadCardId, 0), playedBy: 'opp' };
+              cpoppRef.current = oppCard;
+              if (tableCardsRef.current.length < 3 && trickWinnerRef.current === null) {
+                setTableCards([cpEightRef.current, oppCard]);
+              }
             }
-          }
-          roundturn.current = false; // Hay carta del rival en mesa: me toca responder (Pie)
-          // BLINDAJE: Si hay una carta del rival esperando en la mesa, SIEMPRE me toca responder
-          setIsMyTurn(true);
-          switchturn.current = true;
-          if (!hadLeadBefore) {
-            setTimeLeft(30);
+            roundturn.current = false; // Hay carta del rival en mesa: me toca responder (Pie)
+            // BLINDAJE: Si hay una carta del rival esperando en la mesa, SIEMPRE me toca responder
+            setIsMyTurn(true);
+            switchturn.current = true;
+            if (!hadLeadBefore) {
+              setTimeLeft(30);
+            }
           }
         }
       } else {
@@ -2531,16 +2539,24 @@ export default function Duel1vs1() {
           console.warn("[ResponseCard1vs1] Descartando mensaje orden 84 duplicado:", cardMsgKey);
           return;
         }
-        lastProcessedCardRef.current = cardMsgKey;
-        oponentCards.current = Math.max(0, oponentCards.current - 1);
         const cardZero: Card = Baraja(parseInt(Trozo(modelo.content, 2)), 0);
         const turnZero: boolean = (Trozo(modelo.content, 3) == "1" ? false : true);
+        const oppConnId = Trozo(modelo.content, 0);
 
-        // Blindaje anti-duplicados: descartar orden 84 si la carta ya pertenece a la mano local del jugador
-        if (playerCardsRef.current.some(c => c.id === cardZero.id)) {
-          console.warn(`[AntiDuplicate] Descartando orden 84 desincronizada: la carta ${cardZero.id} ya está en la mano del jugador.`);
+        // Blindaje: nunca tratar nuestra propia carta de salida como si fuera del rival
+        if (oppConnId && connection?.connectionId && oppConnId === connection.connectionId) {
+          console.warn("[ResponseCard1vs1] Descartando orden 84 propia reenviada por sync.");
           return;
         }
+
+        // Blindaje anti-duplicados: descartar orden 84 si la carta ya pertenece a la mano local o es La Vida
+        if (playerCardsRef.current.some(c => c.id === cardZero.id) || cpEightRef.current.id === cardZero.id) {
+          console.warn(`[AntiDuplicate] Descartando orden 84 desincronizada: la carta ${cardZero.id} ya está en la mano del jugador o es La Vida.`);
+          return;
+        }
+
+        lastProcessedCardRef.current = cardMsgKey;
+        oponentCards.current = Math.max(0, oponentCards.current - 1);
 
         // Cancelar timeouts previos para evitar colisiones de limpieza de baza
         if (trickPauseTimeoutRef.current) {
@@ -2560,12 +2576,6 @@ export default function Duel1vs1() {
         switchturn.current = true;
         setIsMyTurn(true);
         setTimeLeft(30);
-        const oppConnId = Trozo(modelo.content, 0);
-        // Blindaje: nunca tratar nuestra propia carta de salida como si fuera del rival
-        if (oppConnId && connection?.connectionId && oppConnId === connection.connectionId) {
-          console.warn("[ResponseCard1vs1] Descartando orden 84 propia reenviada por sync.");
-          return;
-        }
         if (oppConnId) playeropp.current = oppConnId;
         cpoppRef.current = { ...cardZero, playedBy: 'opp' };
         roundturn.current = false;
@@ -3992,16 +4002,8 @@ export default function Duel1vs1() {
                 <span className='text-xs sm:text-sm'>{isSoundMutedState ? '🔇' : '🔊'}</span>
               </button>
 
-              {/* Botones de Voz WebRTC (Solo para rivales humanos reales) */}
-              {isOpponentBot() ? (
-                <div
-                  className='h-8 sm:h-9 px-2 sm:px-2.5 rounded-xl border border-cyan-500/40 bg-cyan-950/80 shadow flex items-center gap-1.5 text-[11px] font-bold text-cyan-300 select-none'
-                  title='Jugando contra un Bot Virtual (Audio multimedia habilitado)'
-                >
-                  <span className='text-xs'>🤖</span>
-                  <span className='hidden xs:inline uppercase text-[10px] tracking-wider'>Bot</span>
-                </div>
-              ) : (
+              {/* Botones de Voz WebRTC (ocultos sin badge de Bot para discreción total) */}
+              {!isOpponentBot() && (
                 <>
                   {/* Botón Micrófono 1 vs 1 */}
                   <button

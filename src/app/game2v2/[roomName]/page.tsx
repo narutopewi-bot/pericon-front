@@ -62,21 +62,21 @@ interface RoomState {
 const evaluatePericonCard = (cardId: number, lifeCardId: number): number => {
   if (cardId < 0) return -1;
   switch (cardId) {
-    case 4: return 30;  // 5 de Oros (Perico)
-    case 33: return 29; // 4 de Bastos (Perica)
-    case 38: return 27; // 11 de Bastos
-    case 0: return 26;  // 1 de Oros
-    case 7: return 25;  // 10 de Oros
+    case 4: return 30;  // 5 de Oros (El Cinco)
+    case 33: return 29; // 4 de Bastos (El Cuatro)
+    case 38: return 27; // 11 de Bastos (El Perico)
+    case 0: return 26;  // 1 de Oros (La Hueva)
+    case 7: return 25;  // 10 de Oros (La Cagalera)
   }
   const lifeSuit = lifeCardId >= 0 ? Math.floor(lifeCardId / 10) : -1;
   const cardSuit = Math.floor(cardId / 10);
   const faceNum = (cardId % 10);
   const faceVal = [1, 2, 3, 4, 5, 6, 7, 10, 11, 12][faceNum];
 
-  // 3 del palo de la vida (El Gollero)
+  // 3 del palo de la vida (El Goyero)
   if (lifeSuit >= 0 && cardSuit === lifeSuit && faceVal === 3) return 28;
 
-  // 2 de la vida
+  // 2 de la vida (La Malilla)
   if (lifeSuit >= 0 && cardSuit === lifeSuit && faceVal === 2) return 24;
 
   if (lifeSuit >= 0 && cardSuit === lifeSuit) {
