@@ -32,6 +32,8 @@ export default function TournamentBracketModal({
   const [shareCopied, setShareCopied] = useState(false);
   const [joining, setJoining] = useState(false);
   const [userTickets, setUserTickets] = useState<number>(Number(currentUser?.tournamentTickets ?? 0));
+  const [pendingInvite, setPendingInvite] = useState<any>(null);
+  const [respondingInvite, setRespondingInvite] = useState(false);
   const [starting, setStarting] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [fillingBots, setFillingBots] = useState(false);
@@ -85,6 +87,16 @@ export default function TournamentBracketModal({
           .then((profile) => {
             if (profile && typeof profile.tournamentTickets === 'number') {
               setUserTickets(profile.tournamentTickets);
+            }
+          })
+          .catch(() => {});
+        fetch(`${apiUrl}/api/tournaments/my-pending-invite?userId=${currentUser.id}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((invData) => {
+            if (invData?.hasInvite && invData.invite) {
+              setPendingInvite(invData.invite);
+            } else {
+              setPendingInvite(null);
             }
           })
           .catch(() => {});
@@ -221,6 +233,41 @@ export default function TournamentBracketModal({
       setErrorMsg('Error de red al reiniciar torneo.');
     } finally {
       setResetting(false);
+    }
+  };
+
+  const handleRespondInvite = async (accept: boolean) => {
+    if (!pendingInvite?.id || !currentUser?.id) return;
+    try {
+      setRespondingInvite(true);
+      setErrorMsg('');
+      setSuccessMsg('');
+      const res = await fetch(`${apiUrl}/api/tournaments/respond-invite`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          inviteId: pendingInvite.id,
+          userId: currentUser.id,
+          accept
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.message || 'No se pudo procesar la invitación.');
+      } else {
+        setPendingInvite(null);
+        setSuccessMsg(data.message || (accept ? '¡Invitación aceptada!' : 'Invitación rechazada.'));
+        if (accept && data.tournamentId) {
+          setSelectedTournamentId(data.tournamentId);
+          fetchTournament(false, data.tournamentId);
+        } else {
+          fetchTournament(false);
+        }
+      }
+    } catch {
+      setErrorMsg('Error de conexión al responder la invitación.');
+    } finally {
+      setRespondingInvite(false);
     }
   };
 
@@ -478,6 +525,37 @@ export default function TournamentBracketModal({
               <Play size={16} fill="currentColor" />
               <span>{starting ? 'Iniciando...' : 'INICIAR TORNEO AHORA'}</span>
             </button>
+          </div>
+        )}
+
+        {/* Invitación pendiente exclusiva para HOY (Aceptar / Rechazar) */}
+        {pendingInvite && (
+          <div className="mb-4 rounded-2xl border-2 border-amber-400 bg-gradient-to-r from-amber-950/90 via-emerald-950/80 to-amber-950/90 p-4 shadow-[0_0_25px_rgba(245,158,11,0.35)] flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="text-left">
+              <span className="text-xs font-black uppercase text-amber-300 block">
+                ¡Tienes una Entrada Gratis para el Torneo de HOY!
+              </span>
+              <span className="text-[11px] text-white/90 block mt-0.5">
+                <strong>{pendingInvite.tournamentName}</strong> • Vence: <strong>{pendingInvite.expiresAtVzla}</strong>.
+                Solo es válida para jugar <strong>HOY</strong>; debes aceptarla o rechazarla antes del inicio.
+              </span>
+            </div>
+            <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
+              <button
+                onClick={() => handleRespondInvite(true)}
+                disabled={respondingInvite}
+                className="flex-1 sm:flex-none bg-gradient-to-r from-emerald-500 to-green-400 hover:brightness-110 text-slate-950 font-black text-xs px-4 py-2 rounded-xl transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
+              >
+                {respondingInvite ? '...' : 'Aceptar y Jugar HOY'}
+              </button>
+              <button
+                onClick={() => handleRespondInvite(false)}
+                disabled={respondingInvite}
+                className="flex-1 sm:flex-none bg-red-950/80 hover:bg-red-900 text-red-200 border border-red-500/50 font-bold text-xs px-4 py-2 rounded-xl transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
+              >
+                Rechazar
+              </button>
+            </div>
           </div>
         )}
 

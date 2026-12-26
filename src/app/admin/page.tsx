@@ -2093,11 +2093,16 @@ export default function AdminPage() {
   // BAN / DESBANEAR USUARIO
   const handleGrantTournamentTicket = async (u: UserRow) => {
     const confirm = await Swal.fire({
-      title: `Regalar Ticket de Torneo`,
-      text: `¿Regalar 1 entrada gratis al Torneo Diario (8:00 PM) a @${u.username}? (Actualmente tiene ${u.tournamentTickets ?? 0} ticket(s)).`,
+      title: `Enviar Invitación al Torneo de HOY`,
+      html: `
+        <div style="text-align:left;font-size:13px;color:#e2e8f0;line-height:1.45;">
+          <p>Se enviará una <strong>entrada gratis exclusiva para HOY (8:00 PM VET)</strong> a <strong>@${u.username}</strong>.</p>
+          <p style="margin-top:8px;color:#fde68a;">El jugador deberá entrar a <strong>Torneo 4P</strong> para <strong>Aceptar o Rechazar</strong> la invitación antes de las 8:00 PM o vencerá automáticamente.</p>
+        </div>
+      `,
       icon: "question",
       showCancelButton: true,
-      confirmButtonText: "Sí, regalar 1 ticket",
+      confirmButtonText: "Crear invitación y abrir WhatsApp",
       cancelButtonText: "Cancelar",
       confirmButtonColor: "#10b981",
       cancelButtonColor: "#475569",
@@ -2110,15 +2115,44 @@ export default function AdminPage() {
       const res = await adminFetch(`${apiUrl}/api/admin/user/${u.id}/grant-tournament-ticket`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount: 1, reason: "Obsequio Admin desde panel Usuarios" }),
+        body: JSON.stringify({ amount: 1, reason: "Invitación Admin para jugar HOY" }),
       });
       const data = await res.json();
       if (!res.ok) {
-        Swal.fire({ title: "Error", text: data?.message || "No se pudo regalar el ticket.", icon: "error", background: "#1a0e06", color: "#fff" });
+        Swal.fire({ title: "Error", text: data?.message || "No se pudo crear la invitación.", icon: "error", background: "#1a0e06", color: "#fff" });
         return;
       }
-      setUsers((prev) => prev.map((x) => (x.id === u.id ? { ...x, tournamentTickets: data.tournamentTickets } : x)));
-      Swal.fire({ title: "¡Ticket enviado!", text: data?.message || `Ticket enviado a @${u.username}.`, icon: "success", timer: 2500, showConfirmButton: false, background: "#1a0e06", color: "#fff" });
+
+      const hasWa = Boolean(data.waUrl);
+      const result = await Swal.fire({
+        title: "Invitación Creada (Pendiente de Aprobación)",
+        html: `
+          <div style="text-align:left;font-size:12.5px;color:#e2e8f0;">
+            <p style="margin-bottom:8px;color:#86efac;">${data.message}</p>
+            <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:10px;white-space:pre-wrap;font-size:12px;color:#f8fafc;max-height:180px;overflow-y:auto;">${(data.suggestedMessage || "").replace(/</g, "&lt;")}</div>
+            ${!hasWa ? '<p style="margin-top:8px;color:#fca5a5;">Este usuario no tiene teléfono registrado. Puedes copiar el mensaje manualmente.</p>' : `<p style="margin-top:8px;color:#fde68a;">WhatsApp destino: <strong>${data.phoneNumber}</strong></p>`}
+          </div>
+        `,
+        icon: "success",
+        showDenyButton: true,
+        showCancelButton: true,
+        confirmButtonText: hasWa ? "Enviar por WhatsApp" : "Copiar Mensaje",
+        denyButtonText: hasWa ? "Copiar Mensaje" : "Cerrar",
+        cancelButtonText: "Cerrar",
+        confirmButtonColor: hasWa ? "#25D366" : "#f59e0b",
+        denyButtonColor: "#3b82f6",
+        cancelButtonColor: "#475569",
+        background: "#1a0e06",
+        color: "#fff",
+      });
+
+      if (result.isConfirmed && hasWa) {
+        window.open(data.waUrl, "_blank", "noopener,noreferrer");
+      } else if ((result.isConfirmed && !hasWa) || (result.isDenied && hasWa)) {
+        try {
+          await navigator.clipboard.writeText(data.suggestedMessage || "");
+        } catch {}
+      }
     } catch {
       Swal.fire({ title: "Error de red", text: "No se pudo conectar con el servidor.", icon: "error", background: "#1a0e06", color: "#fff" });
     }
