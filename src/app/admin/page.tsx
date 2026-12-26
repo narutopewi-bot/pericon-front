@@ -127,6 +127,7 @@ interface UserRow {
   email: string;
   phoneNumber?: string;
   coins: number;
+  tournamentTickets?: number;
   wins: number;
   losses: number;
   totalMatches: number;
@@ -227,6 +228,7 @@ interface VirtualBotItem {
   avatarUrl?: string;
   level: string;
   coins: number;
+  tournamentTickets?: number;
   isActive: boolean;
   difficulty: "facil" | "medio" | "dificil";
   totalMatches: number;
@@ -418,6 +420,7 @@ export default function AdminPage() {
     originalPhone: string;
     cleanPhone: string;
     coins: number;
+  tournamentTickets?: number;
     wins: number;
     level: string;
     createdAt: string;
@@ -2088,6 +2091,39 @@ export default function AdminPage() {
   };
 
   // BAN / DESBANEAR USUARIO
+  const handleGrantTournamentTicket = async (u: UserRow) => {
+    const confirm = await Swal.fire({
+      title: `Regalar Ticket de Torneo`,
+      text: `¿Regalar 1 entrada gratis al Torneo Diario (8:00 PM) a @${u.username}? (Actualmente tiene ${u.tournamentTickets ?? 0} ticket(s)).`,
+      icon: "question",
+      showCancelButton: true,
+      confirmButtonText: "Sí, regalar 1 ticket",
+      cancelButtonText: "Cancelar",
+      confirmButtonColor: "#10b981",
+      cancelButtonColor: "#475569",
+      background: "#1a0e06",
+      color: "#fff",
+    });
+    if (!confirm.isConfirmed) return;
+
+    try {
+      const res = await adminFetch(`${apiUrl}/api/admin/user/${u.id}/grant-tournament-ticket`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount: 1, reason: "Obsequio Admin desde panel Usuarios" }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        Swal.fire({ title: "Error", text: data?.message || "No se pudo regalar el ticket.", icon: "error", background: "#1a0e06", color: "#fff" });
+        return;
+      }
+      setUsers((prev) => prev.map((x) => (x.id === u.id ? { ...x, tournamentTickets: data.tournamentTickets } : x)));
+      Swal.fire({ title: "¡Ticket enviado!", text: data?.message || `Ticket enviado a @${u.username}.`, icon: "success", timer: 2500, showConfirmButton: false, background: "#1a0e06", color: "#fff" });
+    } catch {
+      Swal.fire({ title: "Error de red", text: "No se pudo conectar con el servidor.", icon: "error", background: "#1a0e06", color: "#fff" });
+    }
+  };
+
   const handleToggleBan = async (u: UserRow) => {
     if (u.username.toLowerCase() === "guardian") {
       alert("No es posible suspender la cuenta del Administrador Guardian.");
@@ -4466,6 +4502,14 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
                                   className="px-2.5 py-1 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 rounded-lg text-xs font-bold border border-amber-500/40 transition-all"
                                 >
                                   🪙 Monedas
+                                </button>
+
+                                <button
+                                  onClick={() => handleGrantTournamentTicket(u)}
+                                  title="Regalar 1 entrada gratis al Torneo"
+                                  className="px-2.5 py-1 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 rounded-lg text-xs font-bold border border-emerald-500/40 transition-all cursor-pointer"
+                                >
+                                  Ticket{(u.tournamentTickets ?? 0) > 0 ? ` (${u.tournamentTickets})` : ""}
                                 </button>
 
                                 {/* Botón Reset Clave */}

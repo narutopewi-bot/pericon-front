@@ -31,6 +31,7 @@ export default function TournamentBracketModal({
   const [successMsg, setSuccessMsg] = useState('');
   const [shareCopied, setShareCopied] = useState(false);
   const [joining, setJoining] = useState(false);
+  const [userTickets, setUserTickets] = useState<number>(Number(currentUser?.tournamentTickets ?? 0));
   const [starting, setStarting] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [fillingBots, setFillingBots] = useState(false);
@@ -78,10 +79,20 @@ export default function TournamentBracketModal({
   useEffect(() => {
     if (isOpen) {
       fetchTournament(true, selectedTournamentId);
+      if (currentUser?.id) {
+        fetch(`${apiUrl}/api/user/profile?id=${currentUser.id}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((profile) => {
+            if (profile && typeof profile.tournamentTickets === 'number') {
+              setUserTickets(profile.tournamentTickets);
+            }
+          })
+          .catch(() => {});
+      }
       const interval = setInterval(() => fetchTournament(false, selectedTournamentId), 3500);
       return () => clearInterval(interval);
     }
-  }, [isOpen, selectedTournamentId]);
+  }, [isOpen, selectedTournamentId, currentUser?.id]);
 
   if (!isOpen) return null;
 
@@ -213,7 +224,7 @@ export default function TournamentBracketModal({
     }
   };
 
-  const handleJoin = async () => {
+  const handleJoin = async (useTicket = false) => {
     if (!currentUser || !currentUser.id) {
       setErrorMsg('Debes iniciar sesión para inscribirte en el torneo.');
       return;
@@ -234,7 +245,8 @@ export default function TournamentBracketModal({
         body: JSON.stringify({
           tournamentId: t.id,
           userId: currentUser.id,
-          password: passwordInput.trim()
+          password: passwordInput.trim(),
+          useTicket
         })
       });
 
@@ -243,6 +255,20 @@ export default function TournamentBracketModal({
         setErrorMsg(data.message || 'Error al inscribirse en el torneo.');
       } else {
         setSuccessMsg(data.message || '¡Inscripción exitosa!');
+        if (typeof data.tournamentTickets === 'number') {
+          setUserTickets(data.tournamentTickets);
+        }
+        if (typeof window !== 'undefined') {
+          try {
+            const raw = localStorage.getItem('pericon_user');
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              if (typeof data.userCoins === 'number') parsed.coins = data.userCoins;
+              if (typeof data.tournamentTickets === 'number') parsed.tournamentTickets = data.tournamentTickets;
+              localStorage.setItem('pericon_user', JSON.stringify(parsed));
+            }
+          } catch {}
+        }
         fetchTournament();
       }
     } catch (err: any) {
@@ -502,8 +528,17 @@ export default function TournamentBracketModal({
                   className="w-full sm:w-48 rounded-xl bg-black/60 border border-amber-500/40 px-3 py-1.5 text-xs text-white placeholder-amber-200/40 focus:outline-none focus:border-amber-400"
                 />
               )}
+              {userTickets > 0 && (
+                <button
+                  onClick={() => handleJoin(true)}
+                  disabled={joining}
+                  className="w-full sm:w-auto shrink-0 bg-gradient-to-r from-emerald-500 to-green-400 hover:from-emerald-400 hover:to-green-300 text-slate-950 font-black text-xs sm:text-sm px-5 py-2.5 rounded-xl transition shadow-md disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                >
+                  {joining ? 'Inscribiendo...' : `Usar Ticket Gratis (${userTickets})`}
+                </button>
+              )}
               <button
-                onClick={handleJoin}
+                onClick={() => handleJoin(false)}
                 disabled={joining}
                 className="w-full sm:w-auto shrink-0 bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-black text-xs sm:text-sm px-5 py-2.5 rounded-xl transition shadow-md disabled:opacity-50 cursor-pointer whitespace-nowrap"
               >
