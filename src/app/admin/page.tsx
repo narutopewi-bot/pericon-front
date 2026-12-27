@@ -322,6 +322,73 @@ export default function AdminPage() {
   const [expenses, setExpenses] = useState<PlatformExpenseRow[]>([]);
   const [expenseFilterCurrency, setExpenseFilterCurrency] = useState<string>("ALL");
   const [expenseFilterCategory, setExpenseFilterCategory] = useState<string>("ALL");
+  const [reportStartDate, setReportStartDate] = useState<string>("");
+  const [reportEndDate, setReportEndDate] = useState<string>("");
+  const [reportPreset, setReportPreset] = useState<string>("all");
+
+  const applyReportPreset = (preset: string) => {
+    setReportPreset(preset);
+    const now = new Date();
+    const fmt = (d: Date) => {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    };
+    if (preset === "all") {
+      setReportStartDate("");
+      setReportEndDate("");
+    } else if (preset === "today") {
+      const s = fmt(now);
+      setReportStartDate(s);
+      setReportEndDate(s);
+    } else if (preset === "this_week") {
+      const d = new Date(now);
+      const day = d.getDay(); // 0=dom, 1=lun
+      const diff = day === 0 ? -6 : 1 - day;
+      const start = new Date(d.getFullYear(), d.getMonth(), d.getDate() + diff);
+      setReportStartDate(fmt(start));
+      setReportEndDate(fmt(now));
+    } else if (preset === "last_week") {
+      const d = new Date(now);
+      const day = d.getDay();
+      const diffToThisMon = day === 0 ? -6 : 1 - day;
+      const start = new Date(d.getFullYear(), d.getMonth(), d.getDate() + diffToThisMon - 7);
+      const end = new Date(d.getFullYear(), d.getMonth(), d.getDate() + diffToThisMon - 1);
+      setReportStartDate(fmt(start));
+      setReportEndDate(fmt(end));
+    } else if (preset === "this_month") {
+      const start = new Date(now.getFullYear(), now.getMonth(), 1);
+      setReportStartDate(fmt(start));
+      setReportEndDate(fmt(now));
+    } else if (preset === "last_month") {
+      const start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const end = new Date(now.getFullYear(), now.getMonth(), 0);
+      setReportStartDate(fmt(start));
+      setReportEndDate(fmt(end));
+    } else if (preset === "last_30") {
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29);
+      setReportStartDate(fmt(start));
+      setReportEndDate(fmt(now));
+    }
+  };
+
+  const isInReportRange = (rawDate?: string | null): boolean => {
+    if (!reportStartDate && !reportEndDate) return true;
+    if (!rawDate) return false;
+    let dateKey = "";
+    const m = String(rawDate).match(/^(\d{4}-\d{2}-\d{2})/);
+    if (m) {
+      dateKey = m[1];
+    } else {
+      const d = new Date(rawDate);
+      if (isNaN(d.getTime())) return false;
+      dateKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+    if (reportStartDate && dateKey < reportStartDate) return false;
+    if (reportEndDate && dateKey > reportEndDate) return false;
+    return true;
+  };
   const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
   const [expenseFormType, setExpenseFormType] = useState<"BS" | "USDT" | "COMPRA_USDT" | "VENTA_USDT">("BS");
   const [expenseFormDescription, setExpenseFormDescription] = useState("");
@@ -1815,37 +1882,45 @@ export default function AdminPage() {
   };
 
   const exportFinancialReportCSV = () => {
+    const s = reportFinancialSummary;
+    const rangeLabel = reportStartDate || reportEndDate
+      ? `${reportStartDate || "Inicio"} a ${reportEndDate || "Hoy"}`
+      : "Todo el historial";
+    const fileSuffix = reportStartDate || reportEndDate
+      ? `${reportStartDate || "inicio"}_${reportEndDate || "hoy"}`
+      : new Date().toISOString().slice(0, 10);
     const headers = ["Metrica Financiera", "Valor"];
     const rows = [
-      ["Ingresos por Recargas Confirmados/Aprobados (Bs.)", `Bs. ${Number(financialSummary.totalDeposits ?? 0).toLocaleString()}`],
-      ["Cantidad de Recargas Aprobadas", String(financialSummary.approvedCount)],
-      ["Recargas Pendientes por Validar (Bs.)", `Bs. ${Number(financialSummary.pendingDepositsBs ?? 0).toLocaleString()}`],
-      ["Cantidad de Recargas Pendientes", String(financialSummary.pendingCount)],
-      ["Total Recargas Registradas Hoy (Bs.)", `Bs. ${Number(financialSummary.todayRechargesBs ?? 0).toLocaleString()}`],
-      ["Cantidad de Recargas Hoy", String(financialSummary.todayRechargesCount)],
-      ["Pagos por Retiros Realizados (Bs.)", `Bs. ${Number(financialSummary.totalWithdrawalsPaid ?? 0).toLocaleString()}`],
-      ["Cantidad de Retiros Pagados", String(financialSummary.paidWithdrawalsCount)],
-      ["Retiros Pendientes por Procesar (Bs.)", `Bs. ${Number(financialSummary.pendingWithdrawalsBs ?? 0).toLocaleString()}`],
-      ["Cantidad de Retiros Pendientes", String(financialSummary.pendingWithdrawalsCount)],
-      ["Gastos Operativos en Bolívares (Bs.)", `Bs. ${Number(financialSummary.totalBsExpenses ?? 0).toLocaleString()}`],
-      ["Inyección por Ventas de USDT (Bs.)", `Bs. ${Number(financialSummary.totalBsFromUsdtSold ?? 0).toLocaleString()}`],
-      ["Caja Real Neta en Bolívares (Bs.)", `Bs. ${Number(financialSummary.cajaNetaBs ?? 0).toLocaleString()}`],
-      ["Total Compras de USDT Realizadas (USDT)", `$ ${Number(financialSummary.totalUsdtPurchased ?? 0).toLocaleString()} USDT`],
-      ["Total Ventas de USDT Realizadas (USDT)", `$ ${Number(financialSummary.totalUsdtSold ?? 0).toLocaleString()} USDT`],
-      ["Total Gastos en USDT (USDT)", `$ ${Number(financialSummary.totalUsdtExpenses ?? 0).toLocaleString()} USDT`],
-      ["Caja Real Neta en USDT (USDT)", `$ ${Number(financialSummary.cajaNetaUsdt ?? 0).toLocaleString()} USDT`],
-      ["Balance Neto Confirmado en Caja (Bs.)", `Bs. ${Number(financialSummary.netBsBalance ?? 0).toLocaleString()}`],
-      ["Balance Neto Proyectado con Pendientes (Bs.)", `Bs. ${Number(financialSummary.netBsBalanceWithPending ?? 0).toLocaleString()}`],
-      ["Comisión de Sala Acumulada (Monedas)", `🪙 ${Number(financialSummary.totalCommissions ?? 0).toLocaleString()}`],
-      ["Balance de la Casa en Bot (Monedas)", `🪙 ${Number(financialSummary.totalBotHouseProfit ?? 0).toLocaleString()}`],
-      ["Ganancia Neta Total Casa (Monedas)", `🪙 ${Number(financialSummary.totalCombinedProfit ?? 0).toLocaleString()}`],
-      ["Monedas en Manos de Jugadores", `🪙 ${Number(financialSummary.totalCoinsInUsers ?? 0).toLocaleString()}`],
-      ["Volumen Total Apostado Global", `🪙 ${(Number(financialSummary.totalWagered ?? 0) + Number(financialSummary.totalBotCoinsWagered ?? 0)).toLocaleString()}`],
-      ["Total Partidas Registradas", String(financialSummary.totalMatches + financialSummary.totalBotMatches)],
+      ["Período / Rango de Fechas", rangeLabel],
+      ["Ingresos por Recargas Confirmados/Aprobados (Bs.)", `Bs. ${Number(s.totalDeposits ?? 0).toLocaleString()}`],
+      ["Cantidad de Recargas Aprobadas", String(s.approvedCount)],
+      ["Recargas Pendientes por Validar (Bs.)", `Bs. ${Number(s.pendingDepositsBs ?? 0).toLocaleString()}`],
+      ["Cantidad de Recargas Pendientes", String(s.pendingCount)],
+      ["Total Recargas Registradas Hoy (Bs.)", `Bs. ${Number(s.todayRechargesBs ?? 0).toLocaleString()}`],
+      ["Cantidad de Recargas Hoy", String(s.todayRechargesCount)],
+      ["Pagos por Retiros Realizados (Bs.)", `Bs. ${Number(s.totalWithdrawalsPaid ?? 0).toLocaleString()}`],
+      ["Cantidad de Retiros Pagados", String(s.paidWithdrawalsCount)],
+      ["Retiros Pendientes por Procesar (Bs.)", `Bs. ${Number(s.pendingWithdrawalsBs ?? 0).toLocaleString()}`],
+      ["Cantidad de Retiros Pendientes", String(s.pendingWithdrawalsCount)],
+      ["Gastos Operativos en Bolívares (Bs.)", `Bs. ${Number(s.totalBsExpenses ?? 0).toLocaleString()}`],
+      ["Inyección por Ventas de USDT (Bs.)", `Bs. ${Number(s.totalBsFromUsdtSold ?? 0).toLocaleString()}`],
+      ["Caja Real Neta en Bolívares (Bs.)", `Bs. ${Number(s.cajaNetaBs ?? 0).toLocaleString()}`],
+      ["Total Compras de USDT Realizadas (USDT)", `$ ${Number(s.totalUsdtPurchased ?? 0).toLocaleString()} USDT`],
+      ["Total Ventas de USDT Realizadas (USDT)", `$ ${Number(s.totalUsdtSold ?? 0).toLocaleString()} USDT`],
+      ["Total Gastos en USDT (USDT)", `$ ${Number(s.totalUsdtExpenses ?? 0).toLocaleString()} USDT`],
+      ["Caja Real Neta en USDT (USDT)", `$ ${Number(s.cajaNetaUsdt ?? 0).toLocaleString()} USDT`],
+      ["Balance Neto Confirmado en Caja (Bs.)", `Bs. ${Number(s.netBsBalance ?? 0).toLocaleString()}`],
+      ["Balance Neto Proyectado con Pendientes (Bs.)", `Bs. ${Number(s.netBsBalanceWithPending ?? 0).toLocaleString()}`],
+      ["Comisión de Sala Acumulada (Monedas)", `🪙 ${Number(s.totalCommissions ?? 0).toLocaleString()}`],
+      ["Balance de la Casa en Bot (Monedas)", `🪙 ${Number(s.totalBotHouseProfit ?? 0).toLocaleString()}`],
+      ["Ganancia Neta Total Casa (Monedas)", `🪙 ${Number(s.totalCombinedProfit ?? 0).toLocaleString()}`],
+      ["Monedas en Manos de Jugadores", `🪙 ${Number(s.totalCoinsInUsers ?? 0).toLocaleString()}`],
+      ["Volumen Total Apostado Global", `🪙 ${(Number(s.totalWagered ?? 0) + Number(s.totalBotCoinsWagered ?? 0)).toLocaleString()}`],
+      ["Total Partidas Registradas", String(s.totalMatches + s.totalBotMatches)],
       ["Total Usuarios Registrados", String(users.length)],
       ["Fecha de Generación del Reporte", new Date().toLocaleString()],
     ];
-    downloadCSV(`reporte_financiero_pericon_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
+    downloadCSV(`reporte_financiero_pericon_${fileSuffix}.csv`, headers, rows);
   };
 
   // Transmitir Anuncio Global en Vivo y Guardarlo en Base de Datos
@@ -2808,14 +2883,15 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
     });
   }, [withdrawals, withdrawalStatusFilter, withdrawalSearch]);
 
-  // Filtrado de gastos en memoria
+  // Filtrado de gastos en memoria (respetando rango de fechas del reporte financiero)
   const filteredExpenses = useMemo(() => {
     return expenses.filter((exp) => {
+      if (!isInReportRange(exp.createdAt)) return false;
       if (expenseFilterCurrency !== "ALL" && exp.currency !== expenseFilterCurrency) return false;
       if (expenseFilterCategory !== "ALL" && exp.category !== expenseFilterCategory) return false;
       return true;
     });
-  }, [expenses, expenseFilterCurrency, expenseFilterCategory]);
+  }, [expenses, expenseFilterCurrency, expenseFilterCategory, reportStartDate, reportEndDate]);
 
   // Cálculos para reportes financieros integrales y balances
   const financialSummary = useMemo(() => {
@@ -2908,6 +2984,101 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
       cajaNetaUsdt,
     };
   }, [recharges, withdrawals, users, matches, botMatches, stats, expenses]);
+
+  // Resumen financiero filtrado por el rango de fechas seleccionado (solo en Reportes Financieros)
+  const reportFinancialSummary = useMemo(() => {
+    if (!reportStartDate && !reportEndDate) return financialSummary;
+
+    const rList = recharges.filter((r) => isInReportRange(r.createdAt));
+    const wList = withdrawals.filter((w) => isInReportRange(w.createdAt));
+    const eList = expenses.filter((e) => isInReportRange(e.createdAt));
+    const mList = matches.filter((m) => isInReportRange(m.createdAt));
+    const bList = botMatches.filter((b) => isInReportRange(b.createdAt));
+
+    const approvedRecharges = rList.filter((r) => r.status === "APROBADO");
+    const pendingRecharges = rList.filter((r) => r.status === "PENDIENTE");
+    const rejectedRecharges = rList.filter((r) => r.status === "RECHAZADO");
+
+    const paidWithdrawals = wList.filter((w) => w.status === "PAGADO");
+    const pendingWithdrawals = wList.filter((w) => w.status === "PENDIENTE");
+
+    const totalDeposits = approvedRecharges.reduce((sum, r) => sum + r.amountBs, 0);
+    const approvedCount = approvedRecharges.length;
+
+    const pendingDepositsBs = pendingRecharges.reduce((sum, r) => sum + r.amountBs, 0);
+    const pendingCount = pendingRecharges.length;
+
+    const totalWithdrawalsPaid = paidWithdrawals.reduce((sum, w) => sum + w.amountBs, 0);
+    const paidWithdrawalsCount = paidWithdrawals.length;
+
+    const pendingWithdrawalsBs = pendingWithdrawals.reduce((sum, w) => sum + w.amountBs, 0);
+    const pendingWithdrawalsCount = pendingWithdrawals.length;
+
+    const netBsBalance = totalDeposits - totalWithdrawalsPaid;
+    const netBsBalanceWithPending = (totalDeposits + pendingDepositsBs) - (totalWithdrawalsPaid + pendingWithdrawalsBs);
+
+    const todayStr = new Date().toDateString();
+    const todayRechargesList = rList.filter((r) => {
+      try {
+        return new Date(r.createdAt).toDateString() === todayStr;
+      } catch {
+        return false;
+      }
+    });
+    const todayRechargesCount = todayRechargesList.length;
+    const todayRechargesBs = todayRechargesList.reduce((sum, r) => sum + r.amountBs, 0);
+    const todayApprovedBs = todayRechargesList.filter((r) => r.status === "APROBADO").reduce((sum, r) => sum + r.amountBs, 0);
+    const todayPendingBs = todayRechargesList.filter((r) => r.status === "PENDIENTE").reduce((sum, r) => sum + r.amountBs, 0);
+
+    const totalBsExpenses = eList.filter((e) => e.currency === "BS").reduce((sum, e) => sum + e.amount, 0);
+    const totalUsdtExpenses = eList.filter((e) => e.currency === "USDT" && !e.category.includes("Venta USDT") && !e.category.includes("Venta de USDT")).reduce((sum, e) => sum + e.amount, 0);
+    const totalUsdtPurchased = eList.filter((e) => e.usdtReceived && e.usdtReceived > 0).reduce((sum, e) => sum + (e.usdtReceived || 0), 0);
+    const totalUsdtSold = eList.filter((e) => (e.category.includes("Venta USDT") || e.category.includes("Venta de USDT")) && e.currency === "USDT").reduce((sum, e) => sum + e.amount, 0);
+    const totalBsFromUsdtSold = eList.filter((e) => e.category.includes("Venta USDT") || e.category.includes("Venta de USDT") || (e.bsReceived != null && e.bsReceived > 0)).reduce((sum, e) => sum + (e.bsReceived ?? (e.exchangeRate ? e.amount * e.exchangeRate : 0)), 0);
+    const cajaNetaBs = totalDeposits - totalWithdrawalsPaid - totalBsExpenses + totalBsFromUsdtSold;
+    const cajaNetaUsdt = totalUsdtPurchased - totalUsdtExpenses - totalUsdtSold;
+
+    const totalCoinsInUsers = financialSummary.totalCoinsInUsers;
+    const totalCommissions = mList.reduce((sum, m) => sum + m.houseCommission, 0);
+    const totalWagered = mList.reduce((sum, m) => sum + m.totalPot, 0);
+
+    const totalBotCoinsWagered = bList.reduce((sum, m) => sum + m.betAmount, 0);
+    const totalBotHouseProfit = bList.reduce((sum, m) => sum + m.houseProfit, 0);
+    const totalCombinedProfit = totalCommissions + totalBotHouseProfit;
+
+    return {
+      totalDeposits,
+      approvedCount,
+      pendingDepositsBs,
+      pendingCount,
+      rejectedCount: rejectedRecharges.length,
+      todayRechargesCount,
+      todayRechargesBs,
+      todayApprovedBs,
+      todayPendingBs,
+      totalWithdrawalsPaid,
+      paidWithdrawalsCount,
+      pendingWithdrawalsBs,
+      pendingWithdrawalsCount,
+      netBsBalance,
+      netBsBalanceWithPending,
+      totalCoinsInUsers,
+      totalCommissions,
+      totalWagered,
+      totalMatches: mList.length,
+      totalBotMatches: bList.length,
+      totalBotCoinsWagered,
+      totalBotHouseProfit,
+      totalCombinedProfit,
+      totalBsExpenses,
+      totalUsdtExpenses,
+      totalUsdtPurchased,
+      totalUsdtSold,
+      totalBsFromUsdtSold,
+      cajaNetaBs,
+      cajaNetaUsdt,
+    };
+  }, [financialSummary, recharges, withdrawals, expenses, matches, botMatches, reportStartDate, reportEndDate]);
 
   // ----------------------------------------------------
   // PANTALLA DE LOGIN GUARDIAN
@@ -7179,20 +7350,102 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
               </div>
             </div>
 
+            {/* Barra de Filtro por Rango de Fechas (Semana / Mes / Mes a Mes) */}
+            <div className="bg-[#160b05] border border-amber-500/35 rounded-2xl p-4 shadow-lg space-y-3">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-black uppercase tracking-wider text-amber-400 mr-1">
+                    📅 Rango de Fechas:
+                  </span>
+                  {[
+                    { id: "all", label: "Todo" },
+                    { id: "today", label: "Hoy" },
+                    { id: "this_week", label: "Esta semana" },
+                    { id: "last_week", label: "Semana pasada" },
+                    { id: "this_month", label: "Este mes" },
+                    { id: "last_month", label: "Mes pasado" },
+                    { id: "last_30", label: "Últimos 30 días" },
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => applyReportPreset(opt.id)}
+                      className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
+                        reportPreset === opt.id
+                          ? "bg-amber-500 text-amber-950 border-amber-400 shadow"
+                          : "bg-black/40 text-amber-200/80 border-amber-500/25 hover:bg-amber-500/15"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="text-[11px] text-amber-200/70 font-semibold flex items-center gap-1.5">
+                    <span>Desde:</span>
+                    <input
+                      type="date"
+                      value={reportStartDate}
+                      onChange={(e) => {
+                        setReportStartDate(e.target.value);
+                        setReportPreset("custom");
+                      }}
+                      className="px-2.5 py-1.5 rounded-xl bg-black/60 border border-amber-500/35 text-xs text-amber-100 focus:outline-none focus:border-amber-400"
+                    />
+                  </label>
+                  <label className="text-[11px] text-amber-200/70 font-semibold flex items-center gap-1.5">
+                    <span>Hasta:</span>
+                    <input
+                      type="date"
+                      value={reportEndDate}
+                      onChange={(e) => {
+                        setReportEndDate(e.target.value);
+                        setReportPreset("custom");
+                      }}
+                      className="px-2.5 py-1.5 rounded-xl bg-black/60 border border-amber-500/35 text-xs text-amber-100 focus:outline-none focus:border-amber-400"
+                    />
+                  </label>
+                  {(reportStartDate || reportEndDate) && (
+                    <button
+                      type="button"
+                      onClick={() => applyReportPreset("all")}
+                      className="px-2.5 py-1.5 rounded-xl bg-red-950/60 hover:bg-red-900 border border-red-500/40 text-red-200 text-[11px] font-bold transition cursor-pointer"
+                    >
+                      ✕ Limpiar
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between text-[11px] text-amber-200/75 border-t border-amber-500/15 pt-2">
+                <span>
+                  {reportStartDate || reportEndDate ? (
+                    <>
+                      Mostrando período: <strong className="text-amber-300">{reportStartDate || "Inicio"}</strong> → <strong className="text-amber-300">{reportEndDate || "Hoy"}</strong>
+                      {" "}({reportFinancialSummary.approvedCount} recargas aprobadas · {reportFinancialSummary.paidWithdrawalsCount} retiros pagados · {reportFinancialSummary.totalMatches + reportFinancialSummary.totalBotMatches} partidas)
+                    </>
+                  ) : (
+                    <>Mostrando: <strong className="text-amber-300">Todo el historial completo</strong></>
+                  )}
+                </span>
+              </div>
+            </div>
+
             {/* Alerta de Recargas Pendientes por Validar */}
-            {financialSummary.pendingCount > 0 && (
+            {reportFinancialSummary.pendingCount > 0 && (
               <div className="bg-amber-950/60 border border-amber-500/50 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-lg">
                 <div className="flex items-center gap-3">
                   <span className="text-3xl">⚠️</span>
                   <div>
                     <div className="text-sm font-black text-amber-300 flex items-center gap-2">
-                      <span>Hay {financialSummary.pendingCount} recarga(s) pendiente(s) por validar</span>
+                      <span>Hay {reportFinancialSummary.pendingCount} recarga(s) pendiente(s) por validar</span>
                       <span className="bg-amber-500 text-amber-950 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">
                         Acción Requerida
                       </span>
                     </div>
                     <p className="text-xs text-amber-200/80 mt-0.5">
-                      Monto total en espera de aprobación: <strong className="text-white">Bs. {Number(financialSummary.pendingDepositsBs ?? 0).toLocaleString()}</strong>. Al aprobarlas, se acreditarán automáticamente las monedas a los jugadores y se sumarán a la caja confirmada.
+                      Monto total en espera de aprobación: <strong className="text-white">Bs. {Number(reportFinancialSummary.pendingDepositsBs ?? 0).toLocaleString()}</strong>. Al aprobarlas, se acreditarán automáticamente las monedas a los jugadores y se sumarán a la caja confirmada.
                     </p>
                   </div>
                 </div>
@@ -7221,14 +7474,14 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
                     Disponible
                   </span>
                 </div>
-                <div className={`text-3xl font-black ${financialSummary.cajaNetaBs >= 0 ? "text-emerald-400" : "text-red-400"}`}>
-                  Bs. {Number(financialSummary.cajaNetaBs ?? 0).toLocaleString()}
+                <div className={`text-3xl font-black ${reportFinancialSummary.cajaNetaBs >= 0 ? "text-emerald-400" : "text-red-400"}`}>
+                  Bs. {Number(reportFinancialSummary.cajaNetaBs ?? 0).toLocaleString()}
                 </div>
                 <div className="text-[11px] text-amber-100/70 mt-2 leading-relaxed">
-                  <span>Ingresos (Bs. {Number(financialSummary.totalDeposits ?? 0).toLocaleString()}) − Retiros (Bs. {Number(financialSummary.totalWithdrawalsPaid ?? 0).toLocaleString()}) − Gastos Bs. (Bs. {Number(financialSummary.totalBsExpenses ?? 0).toLocaleString()})</span>
-                  {financialSummary.totalBsFromUsdtSold > 0 && (
+                  <span>Ingresos (Bs. {Number(reportFinancialSummary.totalDeposits ?? 0).toLocaleString()}) − Retiros (Bs. {Number(reportFinancialSummary.totalWithdrawalsPaid ?? 0).toLocaleString()}) − Gastos Bs. (Bs. {Number(reportFinancialSummary.totalBsExpenses ?? 0).toLocaleString()})</span>
+                  {reportFinancialSummary.totalBsFromUsdtSold > 0 && (
                     <span className="block text-emerald-400 font-bold mt-1">
-                      + Venta USDT (+Bs. {Number(financialSummary.totalBsFromUsdtSold ?? 0).toLocaleString()})
+                      + Venta USDT (+Bs. {Number(reportFinancialSummary.totalBsFromUsdtSold ?? 0).toLocaleString()})
                     </span>
                   )}
                 </div>
@@ -7245,14 +7498,14 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
                     Fondo Cripto
                   </span>
                 </div>
-                <div className={`text-3xl font-black ${financialSummary.cajaNetaUsdt >= 0 ? "text-cyan-300" : "text-red-400"}`}>
-                  ${Number(financialSummary.cajaNetaUsdt ?? 0).toLocaleString()} <span className="text-sm text-cyan-400 font-bold">USDT</span>
+                <div className={`text-3xl font-black ${reportFinancialSummary.cajaNetaUsdt >= 0 ? "text-cyan-300" : "text-red-400"}`}>
+                  ${Number(reportFinancialSummary.cajaNetaUsdt ?? 0).toLocaleString()} <span className="text-sm text-cyan-400 font-bold">USDT</span>
                 </div>
                 <div className="text-[11px] text-cyan-100/70 mt-2 leading-relaxed">
-                  <span>USDT Comprados (${Number(financialSummary.totalUsdtPurchased ?? 0).toLocaleString()}) − Gastos USDT (${Number(financialSummary.totalUsdtExpenses ?? 0).toLocaleString()})</span>
-                  {financialSummary.totalUsdtSold > 0 && (
+                  <span>USDT Comprados (${Number(reportFinancialSummary.totalUsdtPurchased ?? 0).toLocaleString()}) − Gastos USDT (${Number(reportFinancialSummary.totalUsdtExpenses ?? 0).toLocaleString()})</span>
+                  {reportFinancialSummary.totalUsdtSold > 0 && (
                     <span className="block text-amber-300 font-bold mt-1">
-                      − USDT Vendidos (${Number(financialSummary.totalUsdtSold ?? 0).toLocaleString()})
+                      − USDT Vendidos (${Number(reportFinancialSummary.totalUsdtSold ?? 0).toLocaleString()})
                     </span>
                   )}
                 </div>
@@ -7265,7 +7518,7 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
                   <span className="text-lg">📉</span>
                 </div>
                 <div className="text-2xl font-black text-rose-400">
-                  Bs. {Number(financialSummary.totalBsExpenses ?? 0).toLocaleString()}
+                  Bs. {Number(reportFinancialSummary.totalBsExpenses ?? 0).toLocaleString()}
                 </div>
                 <p className="text-[11px] text-rose-200/70 mt-2">
                   {expenses.filter(e => e.currency === "BS").length} egresos registrados (incluye Bs. usados para comprar USDT)
@@ -7279,7 +7532,7 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
                   <span className="text-lg">💸</span>
                 </div>
                 <div className="text-2xl font-black text-purple-300">
-                  ${Number(financialSummary.totalUsdtExpenses ?? 0).toLocaleString()} <span className="text-sm font-bold">USDT</span>
+                  ${Number(reportFinancialSummary.totalUsdtExpenses ?? 0).toLocaleString()} <span className="text-sm font-bold">USDT</span>
                 </div>
                 <p className="text-[11px] text-purple-200/70 mt-2">
                   {expenses.filter(e => e.currency === "USDT").length} egresos directos pagados en USDT
@@ -7296,10 +7549,10 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
                   <span className="text-xl">✅</span>
                 </div>
                 <div className="text-2xl font-black text-white">
-                  Bs. {Number(financialSummary.totalDeposits ?? 0).toLocaleString()}
+                  Bs. {Number(reportFinancialSummary.totalDeposits ?? 0).toLocaleString()}
                 </div>
                 <p className="text-[11px] text-green-300/70 mt-1">
-                  {financialSummary.approvedCount} recargas aprobadas y acreditadas en caja
+                  {reportFinancialSummary.approvedCount} recargas aprobadas y acreditadas en caja
                 </p>
               </div>
 
@@ -7309,11 +7562,11 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
                   <span className="text-xs font-bold uppercase tracking-wider">Recargas por Validar</span>
                   <span className="text-xl">⏳</span>
                 </div>
-                <div className={`text-2xl font-black ${financialSummary.pendingCount > 0 ? "text-amber-300" : "text-white"}`}>
-                  Bs. {Number(financialSummary.pendingDepositsBs ?? 0).toLocaleString()}
+                <div className={`text-2xl font-black ${reportFinancialSummary.pendingCount > 0 ? "text-amber-300" : "text-white"}`}>
+                  Bs. {Number(reportFinancialSummary.pendingDepositsBs ?? 0).toLocaleString()}
                 </div>
                 <p className="text-[11px] text-amber-200/70 mt-1">
-                  {financialSummary.pendingCount} comprobantes en cola esperando verificación
+                  {reportFinancialSummary.pendingCount} comprobantes en cola esperando verificación
                 </p>
               </div>
 
@@ -7324,10 +7577,10 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
                   <span className="text-xl">📅</span>
                 </div>
                 <div className="text-2xl font-black text-white">
-                  Bs. {Number(financialSummary.todayRechargesBs ?? 0).toLocaleString()}
+                  Bs. {Number(reportFinancialSummary.todayRechargesBs ?? 0).toLocaleString()}
                 </div>
                 <p className="text-[11px] text-cyan-200/70 mt-1">
-                  {financialSummary.todayRechargesCount} solicitudes hoy ({Number(financialSummary.todayApprovedBs ?? 0).toLocaleString()} Bs. aprobadas · {Number(financialSummary.todayPendingBs ?? 0).toLocaleString()} Bs. pendientes)
+                  {reportFinancialSummary.todayRechargesCount} solicitudes hoy ({Number(reportFinancialSummary.todayApprovedBs ?? 0).toLocaleString()} Bs. aprobadas · {Number(reportFinancialSummary.todayPendingBs ?? 0).toLocaleString()} Bs. pendientes)
                 </p>
               </div>
 
@@ -7338,10 +7591,10 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
                   <span className="text-xl">📤</span>
                 </div>
                 <div className="text-2xl font-black text-white">
-                  Bs. {Number(financialSummary.totalWithdrawalsPaid ?? 0).toLocaleString()}
+                  Bs. {Number(reportFinancialSummary.totalWithdrawalsPaid ?? 0).toLocaleString()}
                 </div>
                 <p className="text-[11px] text-red-300/70 mt-1">
-                  {financialSummary.paidWithdrawalsCount} transferencias completadas a ganadores
+                  {reportFinancialSummary.paidWithdrawalsCount} transferencias completadas a ganadores
                 </p>
               </div>
 
@@ -7351,11 +7604,11 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
                   <span className="text-xs font-bold uppercase tracking-wider">Retiros por Pagar</span>
                   <span className="text-xl">⌛</span>
                 </div>
-                <div className={`text-2xl font-black ${financialSummary.pendingWithdrawalsCount > 0 ? "text-orange-300" : "text-white"}`}>
-                  Bs. {Number(financialSummary.pendingWithdrawalsBs ?? 0).toLocaleString()}
+                <div className={`text-2xl font-black ${reportFinancialSummary.pendingWithdrawalsCount > 0 ? "text-orange-300" : "text-white"}`}>
+                  Bs. {Number(reportFinancialSummary.pendingWithdrawalsBs ?? 0).toLocaleString()}
                 </div>
                 <p className="text-[11px] text-orange-200/70 mt-1">
-                  {financialSummary.pendingWithdrawalsCount} solicitudes de cobro pendientes
+                  {reportFinancialSummary.pendingWithdrawalsCount} solicitudes de cobro pendientes
                 </p>
               </div>
 
@@ -7365,11 +7618,11 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
                   <span className="text-xs font-bold uppercase tracking-wider">Flujo Contable Recargas - Retiros</span>
                   <span className="text-xl">🏦</span>
                 </div>
-                <div className={`text-2xl font-black ${financialSummary.netBsBalance >= 0 ? "text-amber-300" : "text-red-400"}`}>
-                  Bs. {Number(financialSummary.netBsBalance ?? 0).toLocaleString()}
+                <div className={`text-2xl font-black ${reportFinancialSummary.netBsBalance >= 0 ? "text-amber-300" : "text-red-400"}`}>
+                  Bs. {Number(reportFinancialSummary.netBsBalance ?? 0).toLocaleString()}
                 </div>
                 <p className="text-[11px] text-amber-200/70 mt-1">
-                  Antes de gastos operativos. Con pendientes: Bs. {Number(financialSummary.netBsBalanceWithPending ?? 0).toLocaleString()}
+                  Antes de gastos operativos. Con pendientes: Bs. {Number(reportFinancialSummary.netBsBalanceWithPending ?? 0).toLocaleString()}
                 </p>
               </div>
             </div>
@@ -7554,10 +7807,10 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
                   Comisión Duelos PvP
                 </div>
                 <div className="text-2xl font-black text-amber-400">
-                  🪙 {Number(financialSummary.totalCommissions ?? 0).toLocaleString()}
+                  🪙 {Number(reportFinancialSummary.totalCommissions ?? 0).toLocaleString()}
                 </div>
                 <p className="text-[11px] text-amber-200/60 mt-1">
-                  En {financialSummary.totalMatches} duelos (100% salas privadas y 10% matchmaking)
+                  En {reportFinancialSummary.totalMatches} duelos (100% salas privadas y 10% matchmaking)
                 </p>
               </div>
 
@@ -7565,11 +7818,11 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
                 <div className="text-xs font-bold text-amber-300 uppercase tracking-wider mb-1">
                   Balance Solitario vs Bot
                 </div>
-                <div className={`text-2xl font-black ${financialSummary.totalBotHouseProfit >= 0 ? "text-emerald-400" : "text-red-400"}`}>
-                  🪙 {financialSummary.totalBotHouseProfit >= 0 ? "+" : ""}{Number(financialSummary.totalBotHouseProfit ?? 0).toLocaleString()}
+                <div className={`text-2xl font-black ${reportFinancialSummary.totalBotHouseProfit >= 0 ? "text-emerald-400" : "text-red-400"}`}>
+                  🪙 {reportFinancialSummary.totalBotHouseProfit >= 0 ? "+" : ""}{Number(reportFinancialSummary.totalBotHouseProfit ?? 0).toLocaleString()}
                 </div>
                 <p className="text-[11px] text-amber-200/60 mt-1">
-                  En {financialSummary.totalBotMatches} partidas vs máquina (🪙 {Number(financialSummary.totalBotCoinsWagered ?? 0).toLocaleString()} apostadas)
+                  En {reportFinancialSummary.totalBotMatches} partidas vs máquina (🪙 {Number(reportFinancialSummary.totalBotCoinsWagered ?? 0).toLocaleString()} apostadas)
                 </p>
               </div>
 
@@ -7577,8 +7830,8 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
                 <div className="text-xs font-bold text-amber-300 uppercase tracking-wider mb-1">
                   Ganancia Neta Total Casa
                 </div>
-                <div className={`text-2xl font-black ${financialSummary.totalCombinedProfit >= 0 ? "text-yellow-400" : "text-red-400"}`}>
-                  🪙 {financialSummary.totalCombinedProfit >= 0 ? "+" : ""}{Number(financialSummary.totalCombinedProfit ?? 0).toLocaleString()}
+                <div className={`text-2xl font-black ${reportFinancialSummary.totalCombinedProfit >= 0 ? "text-yellow-400" : "text-red-400"}`}>
+                  🪙 {reportFinancialSummary.totalCombinedProfit >= 0 ? "+" : ""}{Number(reportFinancialSummary.totalCombinedProfit ?? 0).toLocaleString()}
                 </div>
                 <p className="text-[11px] text-amber-200/60 mt-1">
                   Comisiones PvP + Balance Solitario vs Bot
@@ -7590,7 +7843,7 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
                   Monedas en Manos de Jugadores
                 </div>
                 <div className="text-2xl font-black text-white">
-                  🪙 {Number(financialSummary.totalCoinsInUsers ?? 0).toLocaleString()}
+                  🪙 {Number(reportFinancialSummary.totalCoinsInUsers ?? 0).toLocaleString()}
                 </div>
                 <p className="text-[11px] text-amber-200/60 mt-1">
                   Saldo total en circulación entre los {users.length} usuarios
@@ -7602,10 +7855,10 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
                   Volumen Total Apostado Global
                 </div>
                 <div className="text-2xl font-black text-white">
-                  🪙 {(Number(financialSummary.totalWagered ?? 0) + Number(financialSummary.totalBotCoinsWagered ?? 0)).toLocaleString()}
+                  🪙 {(Number(reportFinancialSummary.totalWagered ?? 0) + Number(reportFinancialSummary.totalBotCoinsWagered ?? 0)).toLocaleString()}
                 </div>
                 <p className="text-[11px] text-amber-200/60 mt-1">
-                  Monedas apostadas en {financialSummary.totalMatches + financialSummary.totalBotMatches} partidas ({financialSummary.totalMatches} multijugador + {financialSummary.totalBotMatches} solitario)
+                  Monedas apostadas en {reportFinancialSummary.totalMatches + reportFinancialSummary.totalBotMatches} partidas ({reportFinancialSummary.totalMatches} multijugador + {reportFinancialSummary.totalBotMatches} solitario)
                 </p>
               </div>
             </div>
