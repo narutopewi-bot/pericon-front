@@ -19,6 +19,7 @@ import {
 } from "@/lib/nativeBridge";
 import { useSignalRContext } from "@/lib/signalrcontext";
 import AdminAffiliatesTab from "@/components/AdminAffiliatesTab";
+import AdminTournamentReportTab from "@/components/AdminTournamentReportTab";
 
 interface AdminStats {
   totalUsers: number;
@@ -283,7 +284,7 @@ interface MatchesDailyActivity {
   prizes: number;
 }
 
-type TabType = "dashboard" | "users" | "whatsapp" | "broadcast" | "recharges" | "withdrawals" | "matches" | "bot-matches" | "reports" | "promos" | "affiliates" | "errors" | "feedbacks";
+type TabType = "dashboard" | "users" | "whatsapp" | "broadcast" | "recharges" | "withdrawals" | "matches" | "bot-matches" | "reports" | "tournaments" | "promos" | "affiliates" | "errors" | "feedbacks";
 
 export default function AdminPage() {
   const router = useRouter();
@@ -3024,6 +3025,7 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
               {activeTab === "matches" && "⚔️ Partidas"}
               {activeTab === "bot-matches" && "🤖 Bot IA"}
               {activeTab === "reports" && "📈 Reportes"}
+                {activeTab === "tournaments" && "🏆 Torneos"}
               {activeTab === "promos" && "🎟️ Cupones"}
               {activeTab === "affiliates" && "🍽️ Restaurantes QR"}
               {activeTab === "errors" && "⚠️ Errores"}
@@ -3277,6 +3279,15 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
                 }`}
               >
                 <div className="flex items-center gap-2.5"><span>📈</span><span>Reportes Financieros</span></div>
+              </button>
+
+              <button
+                onClick={() => { setActiveTab("tournaments"); setMobileMenuOpen(false); }}
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                  activeTab === "tournaments" ? "bg-amber-500 text-amber-950 shadow-md" : "text-amber-100/70 hover:bg-amber-500/10 hover:text-amber-300"
+                }`}
+              >
+                <div className="flex items-center gap-2.5"><span>🏆</span><span>Torneos &amp; Final en Vivo</span></div>
               </button>
 
               <button
@@ -3589,6 +3600,20 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
           </button>
 
           {/* 10b. Restaurantes & Comercios QR */}
+          <button
+            onClick={() => setActiveTab("tournaments")}
+            className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-bold transition-all ${
+              activeTab === "tournaments"
+                ? "bg-amber-500 text-amber-950 shadow-md shadow-amber-500/20"
+                : "text-amber-100/70 hover:bg-amber-500/10 hover:text-amber-300"
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <span className="text-base">🏆</span>
+              <span>Torneos &amp; En Vivo</span>
+            </div>
+          </button>
+
           <button
             onClick={() => setActiveTab("affiliates")}
             className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-bold transition-all ${
@@ -7590,6 +7615,14 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
         {/* ========================================================================= */}
         {/* PESTAÑA 6B: RESTAURANTES & COMERCIOS QR */}
         {/* ========================================================================= */}
+        {activeTab === "tournaments" && (
+          <AdminTournamentReportTab
+            apiUrl={apiUrl}
+            adminToken={adminToken}
+            onActionMessage={(msg) => setActionMessage(msg)}
+          />
+        )}
+
         {activeTab === "affiliates" && (
           <AdminAffiliatesTab
             apiUrl={apiUrl}
