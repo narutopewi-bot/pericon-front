@@ -443,6 +443,7 @@ export default function AdminPage() {
   const [botSearch, setBotSearch] = useState("");
   const [botResultFilter, setBotResultFilter] = useState<"all" | "user_won" | "bot_won">("all");
   const [botDifficultyMode, setBotDifficultyMode] = useState<"facil" | "medio" | "dificil">("medio");
+  const [botOverrides, setBotOverrides] = useState<Array<{ id: number; username: string; difficulty: string }>>([]);
   const [botDifficultyLoading, setBotDifficultyLoading] = useState(false);
   const [virtualBots, setVirtualBots] = useState<VirtualBotItem[]>([]);
   const [botRotationStatus, setBotRotationStatus] = useState<{
@@ -694,6 +695,7 @@ export default function AdminPage() {
       if (res.ok) {
         const data = await res.json();
         if (data.mode) setBotDifficultyMode(data.mode);
+        setBotOverrides(Array.isArray(data.humanOverrides) ? data.humanOverrides : []);
       }
     } catch (err) {
       console.error("Error al obtener dificultad del bot:", err);
@@ -715,14 +717,14 @@ export default function AdminPage() {
           botDifficulty: {
             ...prev.botDifficulty,
             mode: mode,
-            housePercent: mode === "facil" ? 50 : mode === "dificil" ? 85 : 70,
-            userPercent: mode === "facil" ? 50 : mode === "dificil" ? 15 : 30,
+            housePercent: mode === "facil" ? 50 : mode === "dificil" ? 85 : 60,
+            userPercent: mode === "facil" ? 50 : mode === "dificil" ? 15 : 40,
           }
         } : prev);
         Swal.fire({
           icon: "success",
           title: "Dificultad Actualizada",
-          text: `El bot ahora está en Modo ${mode.toUpperCase()} (${mode === "facil" ? "50% Casa / 50% Jugador - Modo Recreativo" : mode === "dificil" ? "85% Casa / 15% Jugador - Muro de Contención y Bloqueo Total" : "70% Casa / 30% Jugador - Recuperación de Tesorería"}).`,
+          text: `El bot ahora está en Modo ${mode.toUpperCase()} (${mode === "facil" ? "50% Casa / 50% Jugador - Modo Recreativo" : mode === "dificil" ? "85% Casa / 15% Jugador - Muro de Contención y Bloqueo Total" : "60% Casa / 40% Jugador - Retención Progresiva de Tesorería"}).`,
           background: "#180e07",
           color: "#fef3c7",
           confirmButtonColor: "#f59e0b"
@@ -739,6 +741,54 @@ export default function AdminPage() {
       }
     } catch (err) {
       console.error("Error setting bot difficulty:", err);
+      Swal.fire({
+        icon: "error",
+        title: "Error de Conexión",
+        text: "No se pudo conectar con el servidor para cambiar la dificultad del bot.",
+        background: "#180e07",
+        color: "#fef3c7"
+      });
+    } finally {
+      setBotDifficultyLoading(false);
+    }
+  };
+
+  const handleResetBotOverrides = async () => {
+    setBotDifficultyLoading(true);
+    try {
+      const res = await adminFetch(`${apiUrl}/api/admin/bot-difficulty/reset-overrides?preserveChe=true`, {
+        method: "POST"
+      });
+      if (res.ok) {
+        const data = await res.json();
+        await fetchBotDifficulty();
+        Swal.fire({
+          icon: "success",
+          title: "Overrides Limpiados",
+          text: data.message || "Todos los jugadores (excepto Che) ahora siguen el modo global.",
+          background: "#180e07",
+          color: "#fef3c7",
+          confirmButtonColor: "#f59e0b"
+        });
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        Swal.fire({
+          icon: "error",
+          title: "Error",
+          text: errData.message || "No se pudieron limpiar los overrides individuales.",
+          background: "#180e07",
+          color: "#fef3c7"
+        });
+      }
+    } catch (err) {
+      console.error("Error resetting bot overrides:", err);
+      Swal.fire({
+        icon: "error",
+        title: "Error de Conexión",
+        text: "No se pudo conectar con el servidor para limpiar los overrides.",
+        background: "#180e07",
+        color: "#fef3c7"
+      });
     } finally {
       setBotDifficultyLoading(false);
     }
@@ -4216,7 +4266,7 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
                   </div>
                   <p className="text-xs text-amber-200/70 mt-1">
                     {botDifficultyMode === 'facil' && "🟢 Modo Fácil: 50% Casa / 50% Jugador. El usuario gana ~5 de cada 10 partidas. Calibrado para fluidez y modo recreativo."}
-                    {botDifficultyMode === 'medio' && "🟡 Modo Medio (Estándar): 70% Casa / 30% Jugador. Recuperación constante de fondos con rotación sutil de triunfos."}
+                    {botDifficultyMode === 'medio' && "🟡 Modo Medio (Estándar): 60% Casa / 40% Jugador. Recuperación constante de fondos con rotación sutil de triunfos."}
                     {botDifficultyMode === 'dificil' && "🔴 Modo Difícil: 85% Casa / 15% Jugador. Muro de contención y bloqueo total de rachas para frenar desfalcos."}
                   </p>
                 </div>
@@ -4247,7 +4297,7 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
                       ? "bg-amber-500 text-black ring-2 ring-amber-300"
                       : "bg-[#24140a] text-amber-300 border border-amber-500/40 hover:bg-amber-950/40"
                   }`}
-                  title="70% Casa / 30% Jugador - Recuperación de tesorería ordenada por la banca"
+                  title="60% Casa / 40% Jugador - Retención progresiva de tesorería"
                 >
                   <span>🟡</span>
                   <span>Medio (40/60 Casa)</span>
@@ -4269,6 +4319,25 @@ Esta acción acreditará las monedas al monedero del jugador.`)) {
                 </button>
               </div>
             </div>
+
+            {botOverrides.length > 0 && (
+              <div className="bg-amber-950/50 border border-amber-500/40 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                <div className="text-amber-200">
+                  ⚠️ <strong>{botOverrides.length} jugador(es)</strong> tienen modo individual distinto al global (sin contar a Che):{" "}
+                  <span className="text-amber-300 font-semibold">
+                    {botOverrides.map((o) => `${o.username} (${o.difficulty})`).join(", ")}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  disabled={botDifficultyLoading}
+                  onClick={handleResetBotOverrides}
+                  className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-amber-950 font-black text-[11px] whitespace-nowrap transition cursor-pointer"
+                >
+                  Aplicar Global a Todos (sin tocar Che)
+                </button>
+              </div>
+            )}
 
             {/* Tarjetas KPI */}
             <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5">
