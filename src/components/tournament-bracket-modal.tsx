@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { Trophy, Lock, Users, Swords, Crown, Sparkles, X, Check, RefreshCw, AlertCircle, Play, Eye, Coins, Share2 } from 'lucide-react';
+import { generateVictoryCardFile } from '@/lib/victoryCardGenerator';
 
 interface TournamentBracketModalProps {
   isOpen: boolean;
@@ -659,9 +660,31 @@ export default function TournamentBracketModal({
           const handleShareChampion = async () => {
             const txt = `🏆 ¡GANÉ EL TORNEO "${t?.name || 'Torneo Casona'}" EN EL PERICÓN! 👑\n\nMe llevé la copa y ${championPrize} monedas de premio.\n\n¡Desafíame en https://pericon.lat !`;
             try {
-              if (typeof navigator !== 'undefined' && navigator.share) {
-                await navigator.share({ title: '¡Campeón del Torneo!', text: txt, url: 'https://pericon.lat' });
-                return;
+              const file = await generateVictoryCardFile({
+                winnerName: currentUser?.username || t?.winnerUsername || 'Campeón',
+                loserName: t?.runnerUpUsername || 'Finalista',
+                winnerStones: 10,
+                loserStones: 0,
+                netEarnings: championPrize,
+                isChampion: true,
+                tournamentName: t?.name || 'Torneo El Pericón',
+                inviteUrl: 'https://pericon.lat',
+              });
+              if (file && typeof navigator !== 'undefined' && navigator.share) {
+                const canShareFiles =
+                  typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] });
+                if (canShareFiles) {
+                  await navigator.share({ title: '¡Campeón del Torneo!', text: txt, files: [file] });
+                  return;
+                }
+              }
+              if (file) {
+                const dlUrl = URL.createObjectURL(file);
+                const a = document.createElement('a');
+                a.href = dlUrl;
+                a.download = file.name;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
               }
             } catch {}
             try {
