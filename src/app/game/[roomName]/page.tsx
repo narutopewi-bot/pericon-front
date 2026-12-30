@@ -2831,10 +2831,13 @@ export default function Duel1vs1() {
                 setIsProcessingMove(false);
                 // Mantener las cartas sobre el tapete para que el jugador vea claramente la jugada final
                 setTableCards([cpEightRef.current, { ...cpownRef.current, playedBy: 'player' }, { ...cardZero, playedBy: 'opp' }]);
-                hasPlayedGameOverVoiceRef.current = true;
-                playVoiceAudio('derrota_partida', "Partida terminada. Los rivales se llevaron la victoria.");
-                vibrateDevice('reject');
-                playSynthSound('reject');
+                if (!hasPlayedGameOverVoiceRef.current) {
+                  hasPlayedGameOverVoiceRef.current = true;
+                  stopVoiceAudio();
+                  playVoiceAudio('derrota_partida', "Partida terminada. Los rivales se llevaron la victoria.");
+                  vibrateDevice('reject');
+                  playSynthSound('reject');
+                }
                 triggerAnnouncement({
                   type: 'opp_win_round',
                   title: 'JUEGO TERMINADO',
@@ -3092,10 +3095,13 @@ export default function Duel1vs1() {
               setIsProcessingMove(false);
               // Mantener las cartas sobre el tapete
               setTableCards([cpEightRef.current, { ...cpoppRef.current, playedBy: 'opp' }, { ...cpownRef.current, playedBy: 'player' }]);
-              hasPlayedGameOverVoiceRef.current = true;
-              playVoiceAudio('derrota_partida', "Partida terminada. Los rivales se llevaron la victoria.");
-              vibrateDevice('reject');
-              playSynthSound('reject');
+              if (!hasPlayedGameOverVoiceRef.current) {
+                hasPlayedGameOverVoiceRef.current = true;
+                stopVoiceAudio();
+                playVoiceAudio('derrota_partida', "Partida terminada. Los rivales se llevaron la victoria.");
+                vibrateDevice('reject');
+                playSynthSound('reject');
+              }
               triggerAnnouncement({
                 type: 'opp_win_round',
                 title: 'JUEGO TERMINADO',

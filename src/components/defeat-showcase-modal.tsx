@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Swords, RefreshCw, LogOut, Check, HeartCrack, Share2, Crown, Award, Coins, ArrowRight, CircleDot, MessageCircle } from 'lucide-react';
+import { generateVictoryCardFile } from '@/lib/victoryCardGenerator';
 
 export interface DefeatShowcaseModalProps {
   isOpen: boolean;
@@ -49,6 +50,8 @@ export default function DefeatShowcaseModal({
   onExitLobby,
 }: DefeatShowcaseModalProps) {
   const [copied, setCopied] = useState(false);
+  const [shareStatus, setShareStatus] = useState('');
+  const [isGeneratingShare, setIsGeneratingShare] = useState(false);
 
   if (!isOpen) return null;
 
@@ -65,9 +68,62 @@ export default function DefeatShowcaseModal({
     ? `🥈 ¡Quedé SUBCAMPEÓN en ${displayTourneyName} de El Pericón!\n\nLlegué hasta la Gran Final contra @${displayWinner} (${winnerStones} a ${loserStones} piedras). ¡En el próximo torneo voy por la copa! 🏆\n\nÚnete en https://pericon.lat !`
     : `🎴 ¡Buena partida @${displayWinner}! Te llevaste esta mano en El Pericón (${winnerStones} a ${loserStones} piedras), ¡pero exijo REVANCHA inmediata! ⚔️\n\n¿Tienes el valor de volver a enfrentarme? ¡Acepta el duelo ahora en https://pericon.lat !`;
 
-  const handleShareWhatsApp = () => {
-    const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
+  const handleShareWhatsApp = async () => {
+    setIsGeneratingShare(true);
+    setShareStatus('Generando captura...');
+    try {
+      const file = await generateVictoryCardFile({
+        winnerName: displayWinner,
+        loserName: displayLoser,
+        winnerStones,
+        loserStones,
+        netEarnings: 0,
+        stakeCoins: isTournament ? (tournamentBuyIn || 1000) : stakeCoins,
+        totalPot: potTotal,
+        newBalance,
+        isDefeat: true,
+        isRunnerUp,
+        isSemiFinalLoss,
+        isFriendlyRoom,
+        is2v2,
+        tournamentName: displayTourneyName,
+        inviteUrl: 'https://pericon.lat',
+      });
+
+      if (file && typeof navigator !== 'undefined' && navigator.share) {
+        const canShareFiles =
+          typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] });
+        if (canShareFiles) {
+          await navigator.share({
+            title: isRunnerUp ? '¡Subcampeón en El Pericón!' : '¡Exijo revancha en El Pericón!',
+            text: shareText,
+            files: [file],
+          });
+          setShareStatus('');
+          return;
+        }
+      }
+
+      // Fallback para PC / navegador sin compartir archivos: descarga la imagen PNG y abre WhatsApp con el link
+      if (file) {
+        const dlUrl = URL.createObjectURL(file);
+        const a = document.createElement('a');
+        a.href = dlUrl;
+        a.download = file.name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
+      }
+      const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+      setShareStatus('Imagen guardada y WhatsApp abierto.');
+      setTimeout(() => setShareStatus(''), 3500);
+    } catch {
+      const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+      setShareStatus('');
+    } finally {
+      setIsGeneratingShare(false);
+    }
   };
 
   const handleCopyLink = async () => {
@@ -312,11 +368,15 @@ export default function DefeatShowcaseModal({
               {/* Botón Retar por WhatsApp */}
               <button
                 onClick={handleShareWhatsApp}
-                className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#25D366] to-[#1ea952] hover:from-[#2ae772] hover:to-[#20b859] py-2 px-3 text-[11px] sm:text-xs font-black uppercase tracking-wider text-white shadow-[0_3px_10px_rgba(37,211,102,0.35)] active:scale-95 transition-all duration-200"
+                disabled={isGeneratingShare}
+                className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#25D366] to-[#1ea952] hover:from-[#2ae772] hover:to-[#20b859] py-2 px-3 text-[11px] sm:text-xs font-black uppercase tracking-wider text-white shadow-[0_3px_10px_rgba(37,211,102,0.35)] active:scale-95 transition-all duration-200 disabled:opacity-60"
               >
                 <MessageCircle className="h-4 w-4 shrink-0" />
-                <span>Retar a Revancha en WhatsApp</span>
+                <span>{isGeneratingShare ? 'Preparando captura...' : 'Retar a Revancha en WhatsApp'}</span>
               </button>
+              {shareStatus && (
+                <p className="text-[10px] text-emerald-300 font-semibold">{shareStatus}</p>
+              )}
 
               {/* Fila Copiar Enlace y Salir */}
               <div className="grid grid-cols-2 gap-2 mt-0.5">

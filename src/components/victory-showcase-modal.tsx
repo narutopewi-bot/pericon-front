@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Trophy, Share2, RefreshCw, LogOut, Check, Sparkles, Swords, Crown, ArrowRight, Coins, Award, CircleDot, MessageCircle } from 'lucide-react';
+import { generateVictoryCardFile } from '@/lib/victoryCardGenerator';
 
 export interface VictoryShowcaseModalProps {
   isOpen: boolean;
@@ -52,6 +53,7 @@ export default function VictoryShowcaseModal({
 }: VictoryShowcaseModalProps) {
   const [copied, setCopied] = useState(false);
   const [socialStatus, setSocialStatus] = useState('');
+  const [isGeneratingShare, setIsGeneratingShare] = useState(false);
 
   if (!isOpen) return null;
 
@@ -80,34 +82,120 @@ export default function VictoryShowcaseModal({
     ? `🎴 ¡Acabo de coronarme CAMPEÓN en El Pericón! 🏆\n\nLe gané una partida épica en sala privada a @${displayLoser} (${winnerStones} piedras a ${loserStones}). ¡El rey de la mesa!\n\n¿Tienes el nivel para desafiarme? ¡Rétame ahora en https://pericon.lat !`
     : `🎴 ¡Acabo de coronarme CAMPEÓN en El Pericón! 🏆\n\nLe gané una partida épica a @${displayLoser} (${winnerStones} piedras a ${loserStones}) y me llevé el pozo de monedas.\n\n¿Tienes el nivel para desafiarme en la mesa? ¡Rétame ahora en https://pericon.lat !`;
 
-  const handleShareWhatsApp = () => {
-    const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
+  const handleShareWhatsApp = async () => {
+    setIsGeneratingShare(true);
+    setSocialStatus('Generando captura de tu victoria...');
+    try {
+      const file = await generateVictoryCardFile({
+        winnerName: displayWinner,
+        loserName: displayLoser,
+        winnerStones,
+        loserStones,
+        netEarnings,
+        stakeCoins,
+        totalPot: potTotal,
+        isDefeat: false,
+        isChampion,
+        isSemiFinalWin,
+        isFriendlyRoom,
+        is2v2,
+        tournamentName: displayTourneyName,
+        inviteUrl: 'https://pericon.lat',
+      });
+      if (file && typeof navigator !== 'undefined' && navigator.share) {
+        const canShareFiles =
+          typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] });
+        if (canShareFiles) {
+          await navigator.share({
+            title: isChampion ? '¡Campeón del Torneo en El Pericón!' : '¡Victoria en El Pericón!',
+            text: shareText,
+            files: [file],
+          });
+          setSocialStatus('');
+          return;
+        }
+      }
+      if (file) {
+        const dlUrl = URL.createObjectURL(file);
+        const a = document.createElement('a');
+        a.href = dlUrl;
+        a.download = file.name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
+      }
+      const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+      setSocialStatus('¡Imagen guardada y WhatsApp abierto!');
+      setTimeout(() => setSocialStatus(''), 3500);
+    } catch {
+      const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+      setSocialStatus('');
+    } finally {
+      setIsGeneratingShare(false);
+    }
   };
 
   const handleShareSocial = async () => {
+    setIsGeneratingShare(true);
+    setSocialStatus('Generando captura de tu victoria...');
     try {
-      if (typeof navigator !== 'undefined' && navigator.share) {
-        await navigator.share({
+      const file = await generateVictoryCardFile({
+        winnerName: displayWinner,
+        loserName: displayLoser,
+        winnerStones,
+        loserStones,
+        netEarnings,
+        isChampion,
+        isSemiFinalWin,
+        isFriendlyRoom,
+        is2v2,
+        tournamentName: displayTourneyName,
+        inviteUrl: 'https://pericon.lat',
+      });
+
+      if (file && typeof navigator !== 'undefined' && navigator.share) {
+        const shareDataWithFile: ShareData = {
           title: isChampion ? '¡Campeón del Torneo en El Pericón!' : '¡Victoria en El Pericón!',
           text: shareText,
-          url: 'https://pericon.lat',
-        });
-        setSocialStatus('¡Compartido con éxito!');
-        setTimeout(() => setSocialStatus(''), 2500);
-        return;
+          files: [file],
+        };
+        const canShareFiles =
+          typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] });
+
+        if (canShareFiles) {
+          await navigator.share(shareDataWithFile);
+          setSocialStatus('¡Captura y link compartidos con éxito!');
+          setTimeout(() => setSocialStatus(''), 3000);
+          return;
+        }
       }
-    } catch {
-      // Usuario canceló o navegador sin Web Share API -> fallback a copiar
-    }
-    try {
+
+      // Fallback para PC / navegadores sin compartir archivos: descarga la imagen PNG y copia el link + texto
+      if (file) {
+        const dlUrl = URL.createObjectURL(file);
+        const a = document.createElement('a');
+        a.href = dlUrl;
+        a.download = file.name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
+      }
       if (navigator.clipboard) {
         await navigator.clipboard.writeText(shareText);
-        setSocialStatus('¡Texto listo para pegar en Instagram, Facebook o TikTok!');
-        setTimeout(() => setSocialStatus(''), 3500);
       }
+      setSocialStatus('¡Imagen guardada y link copiado! Listo para pegar en WhatsApp o Instagram.');
+      setTimeout(() => setSocialStatus(''), 4000);
     } catch {
-      // fallback silencioso
+      // Si el usuario cancela el diálogo nativo o falla el share, copiamos el texto silenciosamente
+      try {
+        if (navigator.clipboard) {
+          await navigator.clipboard.writeText(shareText);
+          setSocialStatus('Texto y link copiados para compartir.');
+          setTimeout(() => setSocialStatus(''), 3000);
+        }
+      } catch {}
+    } finally {
+      setIsGeneratingShare(false);
     }
   };
 

@@ -18,7 +18,7 @@ import Link from 'next/link'
 import Swal from 'sweetalert2';
 import 'sweetalert2/src/sweetalert2.scss'
 import styles from './page.module.css';
-import { vibrateDevice, speakPhrase, playSynthSound, playVoiceAudio, preloadVoiceAudios, playCardSound, playSwooshSound } from '@/lib/gameEffects';
+import { vibrateDevice, speakPhrase, playSynthSound, playVoiceAudio, stopVoiceAudio, preloadVoiceAudios, playCardSound, playSwooshSound } from '@/lib/gameEffects';
 import { GameAnnouncement, AnnouncementData, AnnouncementType } from '@/components/game-announcement';
 
 
@@ -222,6 +222,7 @@ export default function Duel() {
 
   const connection = useSignalRContext();
   const hasConnected = React.useRef(false);
+  const hasPlayedGameOverVoiceRef = React.useRef(false);
 
   const [played, setPlayed] = React.useState<Message>({
     game: 0, order: 0, content: ''
@@ -764,14 +765,22 @@ export default function Duel() {
 
             if (isObligado) {
               if (playerWonHand) {
-                playVoiceAudio('ganaste_en_obligado', "¡Ganaste la partida en obligado!");
-                vibrateDevice('winMatch');
-                playSynthSound('win');
+                if (!hasPlayedGameOverVoiceRef.current) {
+                  hasPlayedGameOverVoiceRef.current = true;
+                  stopVoiceAudio();
+                  playVoiceAudio('ganaste_en_obligado', "¡Ganaste la partida en obligado!");
+                  vibrateDevice('winMatch');
+                  playSynthSound('win');
+                }
                 Swal.fire(AlertMessage("¡GANASTE LA PARTIDA EN OBLIGADO!").firstMessage).then(() => endGame(1));
               } else {
-                playVoiceAudio('derrota_partida', "Partida terminada. Los rivales se llevaron la victoria.");
-                vibrateDevice('reject');
-                playSynthSound('reject');
+                if (!hasPlayedGameOverVoiceRef.current) {
+                  hasPlayedGameOverVoiceRef.current = true;
+                  stopVoiceAudio();
+                  playVoiceAudio('derrota_partida', "Partida terminada. Los rivales se llevaron la victoria.");
+                  vibrateDevice('reject');
+                  playSynthSound('reject');
+                }
                 Swal.fire(AlertMessage("¡LA MÁQUINA GANA EN OBLIGADO!").firstMessage).then(() => endGame(2));
               }
               return;
@@ -779,9 +788,13 @@ export default function Duel() {
 
             if (playerInTumba) {
               if (playerWonHand) {
-                playVoiceAudio('tumba_completada', "¡Ganaste la partida! Tumba completada.");
-                vibrateDevice('winMatch');
-                playSynthSound('win');
+                if (!hasPlayedGameOverVoiceRef.current) {
+                  hasPlayedGameOverVoiceRef.current = true;
+                  stopVoiceAudio();
+                  playVoiceAudio('tumba_completada', "¡Ganaste la partida! Tumba completada.");
+                  vibrateDevice('winMatch');
+                  playSynthSound('win');
+                }
                 Swal.fire(AlertMessage("¡GANASTE LA PARTIDA! (Tumba completada)").firstMessage).then(() => endGame(1));
                 return;
               } else {
@@ -793,9 +806,13 @@ export default function Duel() {
               }
             } else if (oppInTumba) {
               if (!playerWonHand) {
-                playVoiceAudio('derrota_partida', "Partida terminada. Los rivales se llevaron la victoria.");
-                vibrateDevice('reject');
-                playSynthSound('reject');
+                if (!hasPlayedGameOverVoiceRef.current) {
+                  hasPlayedGameOverVoiceRef.current = true;
+                  stopVoiceAudio();
+                  playVoiceAudio('derrota_partida', "Partida terminada. Los rivales se llevaron la victoria.");
+                  vibrateDevice('reject');
+                  playSynthSound('reject');
+                }
                 Swal.fire(AlertMessage("¡LA MÁQUINA GANA LA PARTIDA! (Tumba completada)").firstMessage).then(() => endGame(2));
                 return;
               } else {
@@ -1393,7 +1410,11 @@ export default function Duel() {
 
     if (isWinner) {
       playCoinWinSound();
-      playVoiceAudio('victoria_partida', "¡Felicidades, ganaste la partida!");
+      if (!hasPlayedGameOverVoiceRef.current) {
+        hasPlayedGameOverVoiceRef.current = true;
+        stopVoiceAudio();
+        playVoiceAudio('victoria_partida', "¡Felicidades, ganaste la partida!");
+      }
       Swal.fire({
         title: '🏆 ¡VICTORIA CONTRA LA MÁQUINA!',
         html: `
@@ -1431,7 +1452,11 @@ export default function Duel() {
         router.push("/desk");
       });
     } else {
-      playVoiceAudio('derrota_partida', "Partida terminada. La máquina se llevó la victoria.");
+      if (!hasPlayedGameOverVoiceRef.current) {
+        hasPlayedGameOverVoiceRef.current = true;
+        stopVoiceAudio();
+        playVoiceAudio('derrota_partida', "Partida terminada. La máquina se llevó la victoria.");
+      }
       Swal.fire({
         title: '💔 PARTIDA PERDIDA',
         html: `
